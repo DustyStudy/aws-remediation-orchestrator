@@ -11,7 +11,11 @@ Three independent checks, any one of which can block an action:
    noisy/misconfigured detector turning into a self-inflicted outage.
 3. **Resource denylist** - any resource tagged ``do-not-remediate=true`` is
    skipped, checked generically via the Resource Groups Tagging API so it
-   works across resource types without per-service code.
+   works across resource types without per-service code. The IAM user or
+   role a credential playbook would change is checked for the same tag.
+
+After a human approval, ``check_approval`` also confirms the decision
+against the item approval_callback reserved in the pending-approvals table.
 
 All three are pure functions of their inputs (clients passed in, not
 constructed here) so they're unit-testable without hitting AWS.
@@ -107,4 +111,69 @@ def check_resource_denylist(tagging_client: Any, resource_arn: str) -> Guardrail
         for tag in mapping.get("Tags", []):
             if tag.get("Key") == DENYLIST_TAG_KEY and tag.get("Value", "").lower() == "true":
                 return GuardrailResult(allowed=False, reason="resource_tagged_do_not_remediate")
+    return GuardrailResult(allowed=True)
+
+
+def check_principal_denylist(iam_client: Any, user_name: str, role_name: str) -> GuardrailResult:
+    """The credential playbooks change an IAM user or role that the
+    finding's resource ARN does not name (an access key id, or the
+    instance the role's credentials left). Check that principal's own tag.
+    Errors propagate, so the workflow fails closed."""
+    tags = []
+    if user_name:
+        tags += iam_client.list_user_tags(UserName=user_name).get("Tags", [])
+    if role_name:
+        tags += iam_client.list_role_tags(RoleName=role_name).get("Tags", [])
+    for tag in tags:
+        if tag.get("Key") == DENYLIST_TAG_KEY and tag.get("Value", "").lower() == "true":
+            return GuardrailResult(allowed=False, reason="principal_tagged_do_not_remediate")
+    return GuardrailResult(allowed=True)
+
+
+def check_approval(
+    dynamodb_client: Any,
+    table_name: str,
+    approval: Any,
+    finding_id: str,
+    policy_id: str,
+    workflow_execution_arn: str,
+) -> GuardrailResult:
+    """Confirm an approval the state machine received matches the decision
+    approval_callback reserved in the pending-approvals table.
+
+    The task output alone is not proof: anyone holding the task token and
+    states:SendTaskSuccess could send ``{"decision": "approve"}`` and name
+    any approver. The reserved item can only be written by the callback,
+    after IAM authentication and signature checks.
+    """
+    blocked = GuardrailResult(allowed=False, reason="approval_not_verified")
+    if not isinstance(approval, dict):
+        return blocked
+    approval_id = approval.get("approval_id")
+    decided_by = approval.get("decided_by")
+    if not (isinstance(approval_id, str) and approval_id and isinstance(decided_by, str) and decided_by):
+        return blocked
+
+    item = dynamodb_client.get_item(
+        TableName=table_name, Key={"approval_id": {"S": approval_id}}, ConsistentRead=True
+    ).get("Item")
+    if not item:
+        return blocked
+
+    def value(name: str) -> str | None:
+        return (item.get(name) or {}).get("S")
+
+    if (
+        approval.get("decision") != "approve"
+        or value("decision") != "approve"
+        or value("decided_by") != decided_by
+        or value("finding_id") != finding_id
+        or value("policy_id") != policy_id
+    ):
+        return blocked
+    # Items written before request_approval stored the execution have no
+    # binding to check; any item that has one must name this execution.
+    bound_to = value("workflow_execution_arn")
+    if bound_to is not None and bound_to != workflow_execution_arn:
+        return blocked
     return GuardrailResult(allowed=True)

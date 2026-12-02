@@ -43,8 +43,11 @@ failure path. A detector burst starts one execution per finding, and an
 account with a low concurrency quota throttles them; run 6 lost most of a
 3,000-finding Inspector burst to three quick retries. A sustained burst longer
 than the retry window still fails visibly, through the workflow alarms. A
-burst that matches one policy also counts against that policy's rate limit and
-can trip the circuit breaker, by design. Raise the Lambda concurrency quota
+burst that matches an acting policy (`auto` or `approval_required`) also counts
+against that policy's rate limit and can trip the circuit breaker, by design.
+Findings whose policy cannot act (`dry_run`, `ignore`, or a severity floor
+that forces `ignore`) are not counted and never trip the breaker; their
+`rate_limit` reason is `not_counted_non_acting_mode`. Raise the Lambda concurrency quota
 where Inspector or another detector can produce thousands of findings at once.
 
 Ledger calls retry with the state-entry timestamp as their stable record key.
@@ -76,7 +79,13 @@ failure, but an opposing decision or different actor cannot replace it.
 An approval does not bypass the guardrails. Before an approved playbook runs,
 the circuit breaker and `do-not-remediate` tag are checked again, because
 either can change while a request waits. The recheck does not count the
-finding against the rate limit a second time. A blocked recheck is recorded
+finding against the rate limit a second time. The recheck also looks up the
+pending-approvals item named by the callback's `approval_id` and requires a
+reserved `approve` decision by the same `decided_by`, for the same finding and
+policy (and, once the item records it, the same execution). A task output sent
+with a leaked task token alone is blocked as `approval_not_verified`. State
+machine logs exclude execution data, so they never contain the task token.
+A blocked recheck is recorded
 as `blocked` with the approver as `decided_by`, and any recheck error is
 recorded as `failed`; neither runs the playbook.
 
@@ -90,13 +99,29 @@ the decision and carries the actor into the ledger. A closed token can mean
 expiry or prior completion; the endpoint reports that ambiguity and directs the
 operator to history instead of claiming success.
 
+## Scope of a deployment
+
+A deployment acts only on findings from its own region and, outside
+[org mode](ORG_MODE.md), its own account. Security Hub aggregation can
+deliver findings from other regions and accounts; the guardrails block those
+as `region_not_served` and `account_not_onboarded` without counting them,
+because the tag checks and playbooks would otherwise run against a same-named
+resource in the wrong scope. Deploy the orchestrator per region (and use org
+mode for member accounts) to remediate them.
+
+The `do-not-remediate` tag is checked on the finding's resource and, for
+credential findings, on the IAM user or role the playbook would change
+(`principal_user_name` / `principal_role_name`), in the account that owns it.
+A tag read error fails the guardrail step, which records the finding as
+`failed` and runs nothing.
+
 ## Component responsibilities
 
 | Component | Responsibility |
 |---|---|
 | `normalize_finding` | Validate and normalize a batch; preserve rejected outcomes |
 | `lookup_policy` | Match the registry and apply the severity floor |
-| `check_guardrails` | Circuit breaker, hourly limits, onboarding and resource exemptions |
+| `check_guardrails` | Circuit breaker, hourly limits, onboarding, region, resource and IAM principal exemptions, approval verification |
 | `request_approval` / `approval_callback` | Request a decision, authenticate its submission and resume the waiting task |
 | `execute_remediation` | Start and poll the SSM playbook |
 | `record_ledger` | Persist the outcome and notify |

@@ -102,6 +102,31 @@ run "workflow_contract" {
     error_message = "A timed-out execution runs no catch state, so its findings must reach the ledger through record_timeout, and a failed recording must notify."
   }
   assert {
+    condition = alltrue([
+      for name, state in jsondecode(aws_sfn_state_machine.orchestrator.definition).States.ProcessFindings.ItemProcessor.States :
+      try(state.Parameters["workflow_execution_arn.$"], "") == "$$.Execution.Id"
+      if startswith(name, "Record") || name == "ExecuteRemediation" || name == "RecheckGuardrails"
+    ])
+    error_message = "Every ledger write, the playbook start and the recheck must carry the execution ARN."
+  }
+  assert {
+    condition = (
+      jsondecode(aws_sfn_state_machine.orchestrator.definition).States.ProcessFindings.ItemProcessor.States.RecheckGuardrails.Parameters["approval.$"] == "$.approval_result" &&
+      jsondecode(aws_sfn_state_machine.orchestrator.definition).States.ProcessFindings.ItemProcessor.States.RequestApproval.Parameters.Payload["workflow_execution_arn.$"] == "$$.Execution.Id" &&
+      aws_lambda_function.check_guardrails.environment[0].variables.PENDING_APPROVALS_TABLE_NAME == aws_dynamodb_table.pending_approvals.name &&
+      contains([for s in jsondecode(aws_iam_role_policy.check_guardrails.policy).Statement : s.Resource if s.Action == ["dynamodb:GetItem"]], aws_dynamodb_table.pending_approvals.arn)
+    )
+    error_message = "The recheck must verify the approval against the reserved pending-approvals item, not the task output alone."
+  }
+  assert {
+    condition     = aws_sfn_state_machine.orchestrator.logging_configuration[0].include_execution_data == false
+    error_message = "Execution data would log the approval task token."
+  }
+  assert {
+    condition     = jsondecode(aws_iam_role.state_machine.assume_role_policy).Statement[0].Condition.StringEquals["aws:SourceAccount"] == "123456789012"
+    error_message = "The state machine role must trust Step Functions only for this account."
+  }
+  assert {
     condition     = aws_lambda_function.request_approval.environment[0].variables.APPROVAL_TIMEOUT_SECONDS == "86400"
     error_message = "The approval message must state the configured timeout."
   }

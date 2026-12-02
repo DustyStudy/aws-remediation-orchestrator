@@ -10,16 +10,52 @@ ENV = {
     "RATE_LIMIT_TABLE_NAME": "rate-limit",
     "MEMBER_GUARDRAILS_ROLE_NAME": "remediation-orchestrator-member-guardrails-role",
     "MEMBER_ACCOUNT_IDS": "222222222222",
+    "PENDING_APPROVALS_TABLE_NAME": "pending-approvals",
 }
-POLICY = {"match_id": "s3-public-access", "max_actions_per_hour": 20}
+POLICY = {"match_id": "s3-public-access", "max_actions_per_hour": 20, "mode": "auto"}
+APPROVER = "arn:aws:sts::111111111111:assumed-role/approver/alice"
+EXECUTION = "arn:aws:states:us-east-1:111111111111:execution:remediation-orchestrator:run-1"
+APPROVAL = {"decision": "approve", "decided_by": APPROVER, "approval_id": "request-1"}
 
 
 class Context:
     invoked_function_arn = HUB_ARN
 
 
-def finding(account_id):
-    return {"account_id": account_id, "resource_arn": "arn:aws:s3:::bucket"}
+def finding(account_id, **extra):
+    base = {
+        "finding_id": "finding-1",
+        "account_id": account_id,
+        "region": "us-east-1",
+        "resource_arn": "arn:aws:s3:::bucket",
+    }
+    base.update(extra)
+    return base
+
+
+def pending_item(**overrides):
+    item = {
+        "approval_id": "request-1",
+        "decision": "approve",
+        "decided_by": APPROVER,
+        "finding_id": "finding-1",
+        "policy_id": "s3-public-access",
+        "workflow_execution_arn": EXECUTION,
+    }
+    item.update(overrides)
+    return {"Item": {k: {"S": v} for k, v in item.items() if v is not None}}
+
+
+def recheck_event(**overrides):
+    event = {
+        "finding": finding("111111111111"),
+        "policy": POLICY,
+        "recheck": True,
+        "approval": APPROVAL,
+        "workflow_execution_arn": EXECUTION,
+    }
+    event.update(overrides)
+    return event
 
 
 @pytest.fixture
@@ -31,6 +67,10 @@ def handler(load_module):
     module._dynamodb.update_item.return_value = {"Attributes": {"count": {"N": "1"}}}
     module._tagging = MagicMock()
     module._tagging.get_resources.return_value = {"ResourceTagMappingList": []}
+    module._dynamodb.get_item.return_value = pending_item()
+    module._iam = MagicMock()
+    module._iam.list_user_tags.return_value = {"Tags": []}
+    module._iam.list_role_tags.return_value = {"Tags": []}
     module._sts = MagicMock()
     module._sts.assume_role.return_value = {
         "Credentials": {"AccessKeyId": "ASIA", "SecretAccessKey": "s", "SessionToken": "t"}
@@ -92,9 +132,7 @@ def test_blocked_attempts_trip_the_breaker_at_the_multiplier(handler):
 def test_recheck_after_approval_honors_a_breaker_set_while_waiting(handler):
     handler._ssm.get_parameter.return_value = {"Parameter": {"Value": "true"}}
 
-    result = handler.handler(
-        {"finding": finding("111111111111"), "policy": POLICY, "recheck": True}, Context()
-    )
+    result = handler.handler(recheck_event(), Context())
 
     assert result["guardrail_result"]["allowed"] is False
     assert result["guardrail_result"]["reason"] == "circuit_breaker_paused"
@@ -109,9 +147,7 @@ def test_recheck_after_approval_honors_a_tag_added_while_waiting(handler):
         "ResourceTagMappingList": [{"Tags": [{"Key": "do-not-remediate", "Value": "true"}]}]
     }
 
-    result = handler.handler(
-        {"finding": finding("111111111111"), "policy": POLICY, "recheck": True}, Context()
-    )
+    result = handler.handler(recheck_event(), Context())
 
     assert result["guardrail_result"]["allowed"] is False
     assert result["guardrail_result"]["reason"] == "resource_tagged_do_not_remediate"
@@ -119,9 +155,7 @@ def test_recheck_after_approval_honors_a_tag_added_while_waiting(handler):
 
 
 def test_recheck_allows_when_nothing_changed(handler):
-    result = handler.handler(
-        {"finding": finding("111111111111"), "policy": POLICY, "recheck": True}, Context()
-    )
+    result = handler.handler(recheck_event(), Context())
 
     assert result["guardrail_result"]["allowed"] is True
     assert result["guardrail_result"]["rate_limit"]["reason"] == "counted_before_approval"
@@ -134,3 +168,141 @@ def test_recheck_requires_a_literal_true(handler):
     )
 
     handler._dynamodb.update_item.assert_called_once()
+
+
+@pytest.mark.parametrize("mode", ["dry_run", "ignore"])
+def test_non_acting_mode_is_not_counted_and_never_trips_the_breaker(handler, mode):
+    # 30 dry_run findings an hour against the default policy's limit of 10
+    # used to trip the org-wide breaker; severity-floored findings (mode
+    # ignore) also spent the acting rule's budget.
+    policy = {"match_id": "default", "max_actions_per_hour": 10, "mode": mode}
+
+    for _ in range(30):
+        result = handler.handler({"finding": finding("111111111111"), "policy": policy}, Context())
+
+    handler._dynamodb.update_item.assert_not_called()
+    handler._ssm.put_parameter.assert_not_called()
+    assert result["guardrail_result"]["allowed"] is True
+    assert result["guardrail_result"]["rate_limit"]["reason"] == "not_counted_non_acting_mode"
+
+
+def test_approval_required_mode_is_counted(handler):
+    policy = dict(POLICY, mode="approval_required")
+
+    handler.handler({"finding": finding("111111111111"), "policy": policy}, Context())
+
+    handler._dynamodb.update_item.assert_called_once()
+
+
+def test_finding_from_another_region_is_blocked_before_counting(handler):
+    result = handler.handler(
+        {"finding": finding("111111111111", region="eu-west-1"), "policy": POLICY}, Context()
+    )
+
+    assert result["guardrail_result"] == {"allowed": False, "reason": "region_not_served"}
+    handler._dynamodb.update_item.assert_not_called()
+    handler._tagging.get_resources.assert_not_called()
+
+
+def test_other_account_is_not_onboarded_outside_org_mode(load_module):
+    settings = dict(ENV, MEMBER_ACCOUNT_IDS="", MEMBER_GUARDRAILS_ROLE_NAME="")
+    module = load_module(HANDLER, **settings)
+    module._dynamodb = MagicMock()
+
+    result = module.handler({"finding": finding("333333333333"), "policy": POLICY}, Context())
+
+    assert result["guardrail_result"] == {"allowed": False, "reason": "account_not_onboarded"}
+    module._dynamodb.update_item.assert_not_called()
+
+
+def test_tagged_iam_user_behind_an_access_key_finding_is_blocked(handler):
+    handler._iam.list_user_tags.return_value = {"Tags": [{"Key": "do-not-remediate", "Value": "true"}]}
+    access_key = finding(
+        "111111111111", resource_arn="AWS::IAM::AccessKey:ASIAEXAMPLE", principal_user_name="ci-bot"
+    )
+
+    result = handler.handler({"finding": access_key, "policy": POLICY}, Context())
+
+    handler._iam.list_user_tags.assert_called_once_with(UserName="ci-bot")
+    assert result["guardrail_result"]["allowed"] is False
+    assert result["guardrail_result"]["reason"] == "principal_tagged_do_not_remediate"
+
+
+def test_tagged_role_is_read_in_the_member_account(handler, monkeypatch):
+    member_iam = MagicMock()
+    member_iam.list_role_tags.return_value = {"Tags": [{"Key": "do-not-remediate", "Value": "TRUE"}]}
+    member_tagging = MagicMock()
+    member_tagging.get_resources.return_value = {"ResourceTagMappingList": []}
+    clients = {"iam": member_iam, "resourcegroupstaggingapi": member_tagging}
+    monkeypatch.setattr(handler.boto3, "client", lambda service, **kwargs: clients[service])
+    exfil = finding(
+        "222222222222",
+        resource_arn="arn:aws:ec2:us-east-1:222222222222:instance/i-1",
+        principal_role_name="app-role",
+    )
+
+    result = handler.handler({"finding": exfil, "policy": POLICY}, Context())
+
+    member_iam.list_role_tags.assert_called_once_with(RoleName="app-role")
+    handler._iam.list_role_tags.assert_not_called()
+    assert result["guardrail_result"]["reason"] == "principal_tagged_do_not_remediate"
+
+
+def test_principal_tag_read_error_fails_closed(handler):
+    handler._iam.list_user_tags.side_effect = RuntimeError("AccessDenied")
+
+    with pytest.raises(RuntimeError):
+        handler.handler(
+            {"finding": finding("111111111111", principal_user_name="ci-bot"), "policy": POLICY}, Context()
+        )
+
+
+def test_recheck_verifies_the_reserved_approval(handler):
+    result = handler.handler(recheck_event(), Context())
+
+    handler._dynamodb.get_item.assert_called_once_with(
+        TableName="pending-approvals", Key={"approval_id": {"S": "request-1"}}, ConsistentRead=True
+    )
+    assert result["guardrail_result"]["allowed"] is True
+
+
+@pytest.mark.parametrize(
+    "approval, item",
+    [
+        # Forged SendTaskSuccess with a leaked token: no approval id at all.
+        ({"decision": "approve", "decided_by": APPROVER}, pending_item()),
+        # Forged approver name.
+        (dict(APPROVAL, decided_by="arn:aws:sts::111111111111:assumed-role/x/mallory"), pending_item()),
+        # Approval id that was never reserved.
+        (APPROVAL, {}),
+        # Reserved as a denial.
+        (APPROVAL, pending_item(decision="deny")),
+        # Reserved for a different finding.
+        (APPROVAL, pending_item(finding_id="finding-2")),
+        # Reserved for another execution.
+        (APPROVAL, pending_item(workflow_execution_arn=EXECUTION + "-other")),
+        (None, pending_item()),
+    ],
+)
+def test_recheck_blocks_an_unverified_approval(handler, approval, item):
+    handler._dynamodb.get_item.return_value = item
+
+    result = handler.handler(recheck_event(approval=approval), Context())
+
+    assert result["guardrail_result"]["allowed"] is False
+    assert result["guardrail_result"]["reason"] == "approval_not_verified"
+
+
+def test_recheck_accepts_an_item_written_before_execution_binding(handler):
+    handler._dynamodb.get_item.return_value = pending_item(workflow_execution_arn=None)
+
+    result = handler.handler(recheck_event(), Context())
+
+    assert result["guardrail_result"]["allowed"] is True
+
+
+def test_approval_lookup_error_fails_closed(handler):
+    handler._dynamodb.get_item.side_effect = RuntimeError("throttled")
+
+    with pytest.raises(RuntimeError):
+        handler.handler(recheck_event(), Context())

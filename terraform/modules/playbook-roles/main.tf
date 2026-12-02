@@ -371,12 +371,24 @@ resource "aws_iam_role_policy" "member_guardrails" {
 
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [{
-      # The do-not-remediate tag check. GetResources has no resource-level
-      # support.
-      Effect   = "Allow"
-      Action   = ["tag:GetResources"]
-      Resource = "*"
-    }]
+    Statement = [
+      {
+        # The do-not-remediate tag check. GetResources has no resource-level
+        # support.
+        Effect   = "Allow"
+        Action   = ["tag:GetResources"]
+        Resource = "*"
+      },
+      {
+        # The same tag on the IAM user or role a credential playbook would
+        # change, which the finding's resource ARN does not name.
+        Effect = "Allow"
+        Action = ["iam:ListUserTags", "iam:ListRoleTags"]
+        Resource = [
+          "${local.arn_prefix}:iam::${local.account_id}:user/*",
+          "${local.arn_prefix}:iam::${local.account_id}:role/*",
+        ]
+      },
+    ]
   })
 }
