@@ -42,6 +42,7 @@ POLL_INTERVAL_SECONDS = float(os.environ.get("POLL_INTERVAL_SECONDS", "3"))
 TERMINAL_STATUSES = {
     "Success", "Failed", "Cancelled", "TimedOut", "Rejected", "Exited",
     "CompletedWithSuccess", "CompletedWithFailure", "ChangeCalculationFailed",
+    "ChangeCalendarOverrideRejected",
 }
 SUCCESS_STATUSES = {"Success", "CompletedWithSuccess"}
 
@@ -99,7 +100,9 @@ def _document_parameters(finding: dict[str, Any], document_name: str) -> dict[st
         "ResourceArn": [finding["resource_arn"]],
         "FindingId": [finding["finding_id"]],
     }
-    if document_name.endswith("S3PublicAccessRemediation"):
+    # Only this deployment's own document (named, not an ARN) declares
+    # AccountId; an external one by ARN may not, and SSM rejects undeclared ones.
+    if document_name.endswith("S3PublicAccessRemediation") and not document_name.startswith("arn:"):
         # ExpectedBucketOwner: a same-named bucket in another account is never touched.
         return {**base, "AccountId": [finding["account_id"]]}
     if document_name.endswith("DisableCompromisedCredentials"):

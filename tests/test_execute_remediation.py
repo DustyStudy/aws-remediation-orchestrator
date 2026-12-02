@@ -147,6 +147,7 @@ def run_local(load_module, ssm, **event):
     ("Rejected", "failed"),
     ("Exited", "failed"),
     ("ChangeCalculationFailed", "failed"),
+    ("ChangeCalendarOverrideRejected", "failed"),
 ])
 def test_every_terminal_status_ends_polling(load_module, status, outcome):
     ssm = make_ssm(status=status)
@@ -191,3 +192,14 @@ def test_s3_public_access_gets_the_bucket_owner_account(handler):
     params = handler._document_parameters(FINDING, "remediation-orchestrator-S3PublicAccessRemediation")
 
     assert params["AccountId"] == ["123456789012"]
+
+
+def test_an_external_document_with_the_same_suffix_gets_no_account_id(handler):
+    # External documents are named by full ARN and may not declare AccountId;
+    # SSM rejects a parameter a document doesn't declare.
+    external = "arn:aws:ssm:us-east-1:999999999999:document/other-S3PublicAccessRemediation"
+
+    params = handler._document_parameters(FINDING, external)
+
+    assert "AccountId" not in params
+
