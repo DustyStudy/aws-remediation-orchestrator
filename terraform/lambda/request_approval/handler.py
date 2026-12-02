@@ -60,6 +60,8 @@ def handler(event: dict[str, Any], _context: Any) -> None:
         finding_id=finding["finding_id"],
         policy_id=matched_policy["match_id"],
         now=time.time(),
+        # Absent for executions started before the upgrade.
+        **({"workflow_execution_arn": event["workflow_execution_arn"]} if event.get("workflow_execution_arn") else {}),
     )
     _dynamodb.Table(PENDING_APPROVALS_TABLE_NAME).put_item(Item=item)
 
