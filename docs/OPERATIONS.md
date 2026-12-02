@@ -86,7 +86,7 @@ table replacement is needed. Its TTL remains 24 hours; choose an approval
 timeout no longer than that. Waiting Map iterations count toward the five
 active-finding limit.
 
-## Upgrade to 2.1.2
+## Upgrade to 2.2.0
 
 1. Drain or stop executions waiting for approval first. An execution started
    before the upgrade keeps its old definition, which does not pass the

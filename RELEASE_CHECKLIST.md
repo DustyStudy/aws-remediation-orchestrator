@@ -1,6 +1,6 @@
-# Release checklist: 2.1.2
+# Release checklist: 2.2.0
 
-Release branch: `release/2.1.2`, cut from `main` at `227f1b1` (v2.1.1 plus #61, #62).
+Release branch: `release/2.2.0`, cut from `main` at `227f1b1` (v2.1.1 plus #61, #62).
 Updated 2026-12-01. The 2.0.0 checklist this file replaces is in git history at `c0af45f`.
 
 There is no roadmap, milestone or open issue. Scope: every change since v2.1.1,
@@ -70,12 +70,13 @@ A = application security review, I = Terraform security review.
 
 ## Decisions
 
-- Release as 2.1.2 (patch): fixes, docs and dependency updates only. The
+- Release as 2.2.0 (minor), not 2.1.2: it adds a playbook parameter and new
+  input validations, and changes guardrail and evidence-period behavior. The
   guardrail changes tighten behavior (fewer actions allowed) without changing
   any interface.
 - Checkov, tflint, Trivy and Gitleaks run in CI, not locally (owner's standing rule).
 - Fixes run as three parallel branches with disjoint file ownership
-  (`rc-guardrails`, `rc-ledger`, `rc-iac`), merged into `release/2.1.2`.
+  (`rc-guardrails`, `rc-ledger`, `rc-iac`), merged into `release/2.2.0`.
 - Release worktree: `C:\repos\aro-release`. The owner's checkout at
   `C:\repos\aws-remediation-orchestrator` (branch `docs/flowise-port-3000`) is untouched.
 

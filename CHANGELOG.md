@@ -6,6 +6,90 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-01
+
+Upgrade notes: drain executions waiting for approval before applying (an
+approval requested by the old definition is blocked as
+`approval_not_verified`), and re-apply `modules/playbook-roles` in each
+member account. See `docs/OPERATIONS.md` "Upgrade to 2.2.0".
+
+### Security
+- Policy matching and the severity floor read the provider-owned
+  `FindingProviderFields.Types` and `Severity.Label`. Before, anyone with
+  `securityhub:BatchUpdateFindings` could retype or re-rate a genuine AWS
+  finding (its `ProductArn` unchanged) to match a product-bound rule, such
+  as the `auto` S3 rule or the instance isolation rule.
+- After a human approval, the guardrail recheck verifies the decision
+  against the pending-approvals item the IAM-authenticated callback
+  reserved, bound to this execution, finding and policy. A task output
+  sent with a leaked task token is blocked as `approval_not_verified`.
+  State machine logs no longer include execution data (they contained
+  task tokens).
+- `do-not-remediate` is also checked on the IAM user or role a credential
+  playbook changes (`principal_tagged_do_not_remediate`). Before, a
+  GuardDuty access-key finding skipped the tag check entirely.
+- Outside org mode, findings from other accounts are blocked
+  (`account_not_onboarded`); in any mode, findings aggregated from other
+  regions are blocked (`region_not_served`). Before, either could change a
+  same-named resource in the deployment's own account or act on S3/IAM
+  across regions.
+- `DeactivateStaleAccessKeys` refuses a user ARN from another account, and
+  `S3PublicAccessRemediation` passes the finding's account as
+  `ExpectedBucketOwner` (new optional `AccountId` parameter).
+- `external_ssm_document_arns` must be full SSM document ARNs, with no
+  wildcards. The docs state that external documents run with the hub's
+  privileges and only for hub-account findings.
+- Both S3 buckets deny requests without TLS.
+- The Wiz bridge topic uses the module's own KMS key instead of
+  `aws/sns`; that key has a 30-day deletion window and a Logs grant scoped
+  to the module's log groups.
+- In org mode, the notifications topic and data key allow the six exact
+  member playbook role names instead of a role-name pattern.
+- The Step Functions and EventBridge role trust policies require
+  `aws:SourceAccount`. The approvals API access log records the caller's
+  IAM ARN. A redundant `kms:*` grant on `Resource = "*"` was removed from
+  the evidence exporter.
+- `scripts/decide.py` no longer prints the approval API's response body
+  (#61).
+
+### Fixed
+- The rate limit and circuit-breaker auto-trip count only `auto` and
+  `approval_required` findings. Before, 30 findings an hour falling to the
+  default `dry_run` policy paused every remediation org-wide.
+- `record_timeout` no longer counts another execution's ledger item for
+  the same finding as this execution's, which left timed-out findings out
+  of the ledger. Ledger items carry `workflow_execution_arn`.
+- Notification subjects drop characters SNS rejects, so a finding title
+  with a line break can no longer fail the whole batch.
+- The evidence export covers fixed, closed UTC periods of
+  `evidence_lookback_hours`, keyed by period start, and re-exports the
+  previous period. Before, a rolling window missed rows written late or
+  near the run time, and sub-daily schedules overwrote each other.
+- Every SSM Automation terminal status is recognised
+  (`CompletedWithSuccess` is a success), and a playbook still running at
+  the poll deadline is recorded as such.
+- A retried `ExecuteRemediation` invocation can't start a playbook twice
+  (idempotent `ClientToken`).
+- A non-ASCII approval signature returns 403 instead of 500.
+- `pip install --require-hashes -r requirements-dev.txt` works on Windows
+  again (the lock had lost pytest's `colorama` dependency).
+
+### Changed
+- `name_prefix` is validated (lowercase letters, digits, hyphens, at most
+  24 characters), plan fails when the access-logs bucket name would exceed
+  63 characters in the region, and policy registry `mode` values are
+  validated.
+- The evidence object's date folder is the period start, not the run date.
+
+### Documentation
+- SECURITY.md lists supported versions; EVIDENCE_SCHEMA, POLICY_REGISTRY,
+  ORG_MODE, ARCHITECTURE, OPERATIONS and the README were corrected against
+  the code.
+
+### Maintenance
+- GitHub Actions: harden-runner 2.23.0, codeql-action 4.39.5,
+  checkov-action 12.3146.0. Dev: ruff 0.17.6, boto3 1.44.10.
+
 ## [2.1.1] - 2026-11-24
 
 ### Fixed
@@ -259,7 +343,8 @@ Found during the real-account run in `docs/PROOF.md`:
 - The KMS key policy did not allow the Step Functions and API Gateway log
   groups, so their creation failed.
 
-[Unreleased]: https://github.com/DustyStudy/aws-remediation-orchestrator/compare/v2.1.1...HEAD
+[Unreleased]: https://github.com/DustyStudy/aws-remediation-orchestrator/compare/v2.2.0...HEAD
+[2.2.0]: https://github.com/DustyStudy/aws-remediation-orchestrator/compare/v2.1.1...v2.2.0
 [2.1.1]: https://github.com/DustyStudy/aws-remediation-orchestrator/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/DustyStudy/aws-remediation-orchestrator/compare/v2.0.1...v2.1.0
 [2.0.1]: https://github.com/DustyStudy/aws-remediation-orchestrator/compare/v2.0.0...v2.0.1

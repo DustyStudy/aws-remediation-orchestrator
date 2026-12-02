@@ -93,11 +93,11 @@ publish approval or result emails or use the data key.
 
 - **One region per deployment.** SSM documents are shared within a region,
   so a hub remediates in its own region in every account. Deploy a hub per
-  region you want covered. Since 2.1.2, a finding Security Hub aggregates
+  region you want covered. Since 2.2.0, a finding Security Hub aggregates
   into the hub's region from another region is blocked as
   `region_not_served`, because its tag check and its playbook would run
   against the hub's region (and S3 and IAM playbooks act globally).
-- **Upgrading to 2.1.2.** Re-apply `modules/playbook-roles` in each member
+- **Upgrading to 2.2.0.** Re-apply `modules/playbook-roles` in each member
   account: the guardrails role gains the IAM tag reads above. Outside org
   mode, a deployment now acts only on findings from its own account;
   others are blocked as `account_not_onboarded`.
