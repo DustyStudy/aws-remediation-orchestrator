@@ -70,3 +70,28 @@ def test_default_timeout_reads_as_24_hours(load_module):
     assert module._duration(3600) == "1 hour"
     assert module._duration(90) == "1 minute"
     assert module._duration(5400) == "90 minutes"
+
+
+def test_subject_drops_characters_sns_rejects(load_module):
+    module = _handler(load_module)
+    title = "Bucket\r\nX-Injected: yes\tpublic é" + "A" * 200
+
+    module.handler({"finding": {**FINDING, "title": title}, "policy": POLICY, "task_token": "tok"}, None)
+
+    subject = module._sns.publish.call_args.kwargs["Subject"]
+    assert subject.startswith("[approval required] Bucket X-Injected: yes public ")
+    assert all(" " <= char <= "~" for char in subject)
+    assert len(subject) < 100
+
+
+def test_pending_item_names_the_workflow_execution(load_module, monkeypatch):
+    module = _handler(load_module)
+    build = MagicMock(return_value={"approval_id": "a"})
+    monkeypatch.setattr(module.approvals, "build_pending_item", build)
+    arn = "arn:aws:states:us-east-1:111111111111:execution:remediation-orchestrator:run-1"
+
+    module.handler({"finding": FINDING, "policy": POLICY, "task_token": "tok", "workflow_execution_arn": arn}, None)
+    assert build.call_args.kwargs["workflow_execution_arn"] == arn
+
+    module.handler({"finding": FINDING, "policy": POLICY, "task_token": "tok"}, None)
+    assert "workflow_execution_arn" not in build.call_args.kwargs

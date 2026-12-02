@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import os
 import time
+import uuid
 from typing import Any
 
 import boto3
@@ -38,7 +39,11 @@ MEMBER_EXECUTION_ROLE_NAME = os.environ.get("MEMBER_EXECUTION_ROLE_NAME", "")
 POLL_TIMEOUT_SECONDS = int(os.environ.get("POLL_TIMEOUT_SECONDS", "90"))
 POLL_INTERVAL_SECONDS = float(os.environ.get("POLL_INTERVAL_SECONDS", "3"))
 
-TERMINAL_STATUSES = {"Success", "Failed", "Cancelled", "TimedOut"}
+TERMINAL_STATUSES = {
+    "Success", "Failed", "Cancelled", "TimedOut", "Rejected", "Exited",
+    "CompletedWithSuccess", "CompletedWithFailure", "ChangeCalculationFailed",
+}
+SUCCESS_STATUSES = {"Success", "CompletedWithSuccess"}
 
 
 def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
@@ -58,7 +63,16 @@ def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
             document_name, parameters, finding["account_id"], context.invoked_function_arn
         )
 
-    start = ssm.start_automation_execution(DocumentName=document_name, Parameters=parameters)
+    start_kwargs: dict[str, Any] = {"DocumentName": document_name, "Parameters": parameters}
+    workflow_execution_arn = event.get("workflow_execution_arn")
+    if workflow_execution_arn:
+        # The state retries Lambda.ServiceException, which can rerun this
+        # function after the playbook started; the same token makes SSM
+        # return that execution instead of starting a second one.
+        start_kwargs["ClientToken"] = str(
+            uuid.uuid5(uuid.NAMESPACE_URL, f"{workflow_execution_arn}#{finding['finding_id']}")
+        )
+    start = ssm.start_automation_execution(**start_kwargs)
     execution_id = start["AutomationExecutionId"]
 
     status, deadline_hit = _poll_until_terminal(ssm, execution_id)
@@ -67,8 +81,10 @@ def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
         "finding": finding,
         "policy": matched_policy,
         "execution_id": execution_id,
-        "execution_status": status,
-        "outcome": "executed" if status == "Success" else "failed",
+        # Still running at the deadline: SSM carries on, so say so rather
+        # than let the ledger read as a playbook that stopped.
+        "execution_status": f"{status} (still running at poll deadline)" if deadline_hit else status,
+        "outcome": "executed" if status in SUCCESS_STATUSES else "failed",
         "deadline_hit": deadline_hit,
     }
 
@@ -84,7 +100,8 @@ def _document_parameters(finding: dict[str, Any], document_name: str) -> dict[st
         "FindingId": [finding["finding_id"]],
     }
     if document_name.endswith("S3PublicAccessRemediation"):
-        return base
+        # ExpectedBucketOwner: a same-named bucket in another account is never touched.
+        return {**base, "AccountId": [finding["account_id"]]}
     if document_name.endswith("DisableCompromisedCredentials"):
         return {
             **base,

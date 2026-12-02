@@ -29,13 +29,17 @@ def build_ledger_item(
     execution_id: str | None,
     execution_status: str | None,
     timestamp: str,
+    workflow_execution_arn: str | None = None,
 ) -> dict[str, Any]:
     """Assemble one ledger record. ``outcome`` is one of: allowed, blocked,
     dry_run, denied, executed, failed, skipped, or timed_out (written by
     record_timeout when an execution hits its time limit) - see
     docs/POLICY_REGISTRY.md for the full state machine of outcomes.
+    ``workflow_execution_arn`` names the Step Functions execution that wrote
+    the item, so record_timeout can tell its own items from another
+    execution's for the same finding.
     """
-    return {
+    item = {
         "finding_id": finding["finding_id"],
         "execution_ts": timestamp,
         "account_id": finding["account_id"],
@@ -56,6 +60,9 @@ def build_ledger_item(
         "execution_id": execution_id or "",
         "execution_status": execution_status or "",
     }
+    if workflow_execution_arn:
+        item["workflow_execution_arn"] = workflow_execution_arn
+    return item
 
 
 def build_evidence_document(
