@@ -70,3 +70,15 @@ def test_default_timeout_reads_as_24_hours(load_module):
     assert module._duration(3600) == "1 hour"
     assert module._duration(90) == "1 minute"
     assert module._duration(5400) == "90 minutes"
+
+
+def test_subject_drops_characters_sns_rejects(load_module):
+    module = _handler(load_module)
+    title = "Bucket\r\nX-Injected: yes\tpublic é" + "A" * 200
+
+    module.handler({"finding": {**FINDING, "title": title}, "policy": POLICY, "task_token": "tok"}, None)
+
+    subject = module._sns.publish.call_args.kwargs["Subject"]
+    assert subject.startswith("[approval required] Bucket X-Injected: yes public ")
+    assert all(" " <= char <= "~" for char in subject)
+    assert len(subject) < 100

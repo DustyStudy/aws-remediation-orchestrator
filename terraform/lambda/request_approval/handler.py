@@ -23,7 +23,7 @@ import time
 from typing import Any
 
 import boto3
-from remediation_common import approvals
+from remediation_common import approvals, notify
 
 _dynamodb = boto3.resource("dynamodb")
 _sns = boto3.client("sns")
@@ -70,7 +70,7 @@ def handler(event: dict[str, Any], _context: Any) -> None:
 
     _sns.publish(
         TopicArn=NOTIFICATION_TOPIC_ARN,
-        Subject=f"[approval required] {finding['title']}"[:100],
+        Subject=notify.subject(f"[approval required] {finding['title']}"),
         Message=(
             f"A remediation needs approval before it runs.\n\n"
             f"Finding: {finding['title']}\n"
