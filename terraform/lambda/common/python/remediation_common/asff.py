@@ -30,14 +30,30 @@ def normalize(finding: dict[str, Any]) -> dict[str, Any]:
         values = finding.get(field) or []
         if not isinstance(values, list) or not all(isinstance(item, item_type) for item in values):
             raise MalformedFindingError(f"invalid {field} list")
+    provider = finding.get("FindingProviderFields")
+    if provider is not None and not isinstance(provider, dict):
+        raise MalformedFindingError("invalid FindingProviderFields")
+    provider = provider or {}
+    provider_types = provider.get("Types")
+    if provider_types is not None and (
+        not isinstance(provider_types, list) or not all(isinstance(item, str) for item in provider_types)
+    ):
+        raise MalformedFindingError("invalid FindingProviderFields.Types list")
     try:
         finding_id = finding["Id"]
         product_arn = finding["ProductArn"]
         title = finding["Title"]
-        types = finding.get("Types") or []
+        # BatchUpdateFindings lets any account with that permission rewrite
+        # top-level Types and Severity on a genuine AWS finding without
+        # changing ProductArn, so the policy's product binding alone can't
+        # stop a retyped finding. FindingProviderFields only the product
+        # itself can set (BatchImportFindings); top-level is the fallback
+        # for findings that don't carry it.
+        types = provider_types if provider_types is not None else (finding.get("Types") or [])
         generator_id = finding["GeneratorId"]
-        severity = finding.get("Severity", {})
-        severity_label = severity.get("Label", "INFORMATIONAL")
+        severity_label = (provider.get("Severity") or {}).get("Label") or (
+            finding.get("Severity") or {}
+        ).get("Label", "INFORMATIONAL")
         workflow_status = finding.get("Workflow", {}).get("Status", "NEW")
         record_state = finding.get("RecordState", "ACTIVE")
         aws_account_id = finding["AwsAccountId"]

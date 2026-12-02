@@ -180,3 +180,57 @@ def test_normalize_keeps_the_product_arn_for_approvers():
 )
 def test_normalize_names_the_importing_product(product_arn, product):
     assert asff.normalize({**BASE_FINDING, "ProductArn": product_arn})["product"] == product
+
+
+def _retyped_guardduty_probe():
+    # A genuine GuardDuty port probe after an account with
+    # securityhub:BatchUpdateFindings rewrote its top-level Types/Severity.
+    return {
+        **BASE_FINDING,
+        "ProductArn": "arn:aws:securityhub:us-east-1::product/aws/guardduty",
+        "Types": ["TTPs/Command and Control/Backdoor:EC2-C&CActivity.B"],
+        "Severity": {"Label": "CRITICAL"},
+        "FindingProviderFields": {
+            "Types": ["TTPs/Discovery/Recon:EC2-PortProbeUnprotectedPort"],
+            "Severity": {"Label": "LOW", "Original": "2"},
+        },
+    }
+
+
+def test_provider_fields_win_over_rewritable_top_level_fields():
+    normalized = asff.normalize(_retyped_guardduty_probe())
+
+    assert normalized["type_prefix"] == "TTPs/Discovery/Recon:EC2-PortProbeUnprotectedPort"
+    assert normalized["types"] == ["TTPs/Discovery/Recon:EC2-PortProbeUnprotectedPort"]
+    assert normalized["severity_label"] == "LOW"
+
+
+def test_retyped_finding_does_not_match_a_product_bound_rule():
+    from remediation_common import policy
+
+    rule = {
+        "match_id": "isolate", "match_field": "type_prefix", "mode": "auto",
+        "match_value": "TTPs/Command and Control/Backdoor:EC2", "product": "aws/guardduty",
+        "action_document": "IsolateInstance",
+    }
+    default = {"match_id": "default", "mode": "ignore"}
+    normalized = asff.normalize(_retyped_guardduty_probe())
+    assert policy.select_policy([rule, default], normalized)["match_id"] == "default"
+
+
+def test_top_level_fields_are_used_when_provider_fields_are_absent():
+    normalized = asff.normalize({**BASE_FINDING, "FindingProviderFields": {"Confidence": 50}})
+
+    assert normalized["type_prefix"] == "Software and Configuration Checks/S3/PublicAccess"
+    assert normalized["severity_label"] == "HIGH"
+
+
+def test_empty_provider_types_are_not_replaced_by_top_level_types():
+    finding = {**BASE_FINDING, "FindingProviderFields": {"Types": []}}
+    assert asff.normalize(finding)["type_prefix"] == ""
+
+
+@pytest.mark.parametrize("provider", ["x", {"Types": "TTPs"}, {"Types": [1]}])
+def test_malformed_provider_fields_are_rejected(provider):
+    with pytest.raises(asff.MalformedFindingError):
+        asff.normalize({**BASE_FINDING, "FindingProviderFields": provider})
