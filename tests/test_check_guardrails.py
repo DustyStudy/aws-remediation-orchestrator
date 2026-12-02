@@ -310,12 +310,16 @@ def test_recheck_blocks_an_unverified_approval(handler, approval, item):
     assert result["guardrail_result"]["reason"] == "approval_not_verified"
 
 
-def test_recheck_accepts_an_item_written_before_execution_binding(handler):
+def test_recheck_blocks_an_approval_not_bound_to_this_execution(handler):
+    # An unbound item could be another execution's approval of the same
+    # finding and policy, replayed with a leaked token. Executions started
+    # before the upgrade never reach here with an approval (OPERATIONS.md).
     handler._dynamodb.get_item.return_value = pending_item(workflow_execution_arn=None)
 
     result = handler.handler(recheck_event(), Context())
 
-    assert result["guardrail_result"]["allowed"] is True
+    assert result["guardrail_result"]["allowed"] is False
+    assert result["guardrail_result"]["reason"] == "approval_not_verified"
 
 
 def test_approval_lookup_error_fails_closed(handler):

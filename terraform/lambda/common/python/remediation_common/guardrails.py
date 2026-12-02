@@ -182,9 +182,8 @@ def check_approval(
         or value("policy_id") != policy_id
     ):
         return blocked
-    # Items written before request_approval stored the execution have no
-    # binding to check; any item that has one must name this execution.
-    bound_to = value("workflow_execution_arn")
-    if bound_to is not None and bound_to != workflow_execution_arn:
+    # The approval must be this execution's own, not another execution's
+    # approval of the same finding replayed with a leaked task token.
+    if not workflow_execution_arn or value("workflow_execution_arn") != workflow_execution_arn:
         return blocked
     return GuardrailResult(allowed=True)

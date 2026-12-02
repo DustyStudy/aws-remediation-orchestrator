@@ -58,7 +58,7 @@ variable "evidence_export_schedule" {
 
 variable "evidence_lookback_hours" {
   type        = number
-  description = "How far back the evidence exporter looks each run. Should be >= the evidence_export_schedule interval so no ledger entry is skipped."
+  description = "Length in hours of each fixed UTC evidence period (24 = whole UTC days). Each run re-exports the last two ended periods, so keep the evidence_export_schedule interval at or below this."
   default     = 24
 }
 
