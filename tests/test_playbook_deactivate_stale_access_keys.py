@@ -101,7 +101,17 @@ def test_unreadable_tags_fail_instead_of_guessing(load_module, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "arn", ["arn:aws:iam::999999999999:user/team/alice", "alice", "arn:aws:iam::123456789012:role/alice"]
+    "arn",
+    [
+        "arn:aws:iam::999999999999:user/team/alice",
+        "alice",
+        "arn:aws:iam::123456789012:role/alice",
+        # Not IAM, or not a global IAM user, though ":user/" appears in it.
+        "arn:aws:ec2::123456789012:user/alice",
+        "arn:aws:iam:us-east-1:123456789012:user/alice",
+        "arn:aws:sts::123456789012:assumed-role/x:user/alice",
+        "arn:aws:iam::123456789012:group/team:user/alice",
+    ],
 )
 def test_a_user_outside_this_account_is_refused(load_module, monkeypatch, arn):
     module = load_module(SCRIPT)
