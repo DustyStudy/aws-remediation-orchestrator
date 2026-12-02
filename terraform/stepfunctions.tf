@@ -89,6 +89,7 @@ resource "aws_iam_role_policy" "state_machine" {
 }
 
 resource "aws_sfn_state_machine" "orchestrator" {
+  # checkov:skip=CKV_AWS_285: logging is level ALL; execution data is excluded because it would log approval task tokens and finding contents (see logging_configuration).
   name     = local.name_prefix
   role_arn = aws_iam_role.state_machine.arn
   type     = "STANDARD" # not EXPRESS: executions can wait on human approval for up to approval_timeout_seconds, and the full execution history matters for audit review.
