@@ -1,12 +1,14 @@
 variable "name_prefix" {
   type        = string
-  description = "Prefix used for naming all resources created by this module. Lowercase letters, digits and hyphens, at most 24 characters. The access-logs bucket name (prefix + 40 characters in a region with a 14-character name such as ap-southeast-1) must also fit S3's 63-character limit, which a plan checks against the actual region."
+  description = "Prefix used for naming all resources created by this module. Lowercase letters, digits and hyphens, at most 32 characters. The access-logs bucket name (prefix + 26 characters + the region's name) must also fit S3's 63-character limit, which a plan checks against the actual region."
   default     = "remediation-orchestrator"
 
   validation {
-    # Bucket names (s3.tf) allow only lowercase letters, digits and hyphens.
-    condition     = can(regex("^[a-z0-9][a-z0-9-]{0,23}$", var.name_prefix))
-    error_message = "name_prefix must be 1-24 lowercase letters, digits or hyphens, starting with a letter or digit."
+    # Bucket names need lowercase; Lambda function, SNS topic and SQS queue
+    # names reject dots. 32: the longest derived IAM role name is prefix +
+    # "-revoke-sessions-automation-role" (32), and IAM allows 64.
+    condition     = can(regex("^[a-z0-9][a-z0-9-]{0,31}$", var.name_prefix))
+    error_message = "name_prefix must be 1-32 lowercase letters, digits or hyphens, starting with a letter or digit."
   }
 }
 
@@ -60,6 +62,13 @@ variable "evidence_lookback_hours" {
   type        = number
   description = "Length in hours of each fixed UTC evidence period (24 = whole UTC days). Each run re-exports the last two ended periods, so keep the evidence_export_schedule interval at or below this."
   default     = 24
+
+  validation {
+    # Periods are aligned to the epoch; a length that neither divides a day
+    # nor is whole days (e.g. 25) would start periods at drifting hours.
+    condition     = var.evidence_lookback_hours >= 1 && floor(var.evidence_lookback_hours) == var.evidence_lookback_hours && (24 % max(var.evidence_lookback_hours, 1) == 0 || var.evidence_lookback_hours % 24 == 0)
+    error_message = "evidence_lookback_hours must be a whole number of hours that divides 24 (1, 2, 3, 4, 6, 8, 12, 24) or is a multiple of 24."
+  }
 }
 
 variable "policy_registry_seed" {
@@ -121,8 +130,9 @@ variable "external_ssm_document_arns" {
   default     = []
 
   validation {
-    condition     = alltrue([for arn in var.external_ssm_document_arns : can(regex("^arn:aws(-us-gov|-cn)?:ssm:[a-z0-9-]+:[0-9]{12}:document/[A-Za-z0-9_.-]{3,128}$", arn))])
-    error_message = "Each external_ssm_document_arns entry must be a full SSM document ARN (arn:<partition>:ssm:<region>:<account>:document/<name>) with no wildcards."
+    # The account is empty for Amazon-owned documents (AWS-*).
+    condition     = alltrue([for arn in var.external_ssm_document_arns : can(regex("^arn:aws(-us-gov|-cn)?:ssm:[a-z0-9-]+:([0-9]{12})?:document/[A-Za-z0-9_.-]{3,128}$", arn))])
+    error_message = "Each external_ssm_document_arns entry must be a full SSM document ARN (arn:<partition>:ssm:<region>:<account>:document/<name>, account empty for Amazon-owned documents) with no wildcards."
   }
 }
 
