@@ -31,6 +31,12 @@ resource "aws_ssm_document" "s3_public_access_remediation" {
         description = "Security Hub finding ID, for traceability."
         default     = "unspecified"
       }
+      AccountId = {
+        type           = "String"
+        description    = "Account from the finding. When set, the change is refused unless that account owns the bucket (ExpectedBucketOwner)."
+        default        = ""
+        allowedPattern = "^$|^[0-9]{12}$"
+      }
       NotificationTopicArn = {
         type    = "String"
         default = aws_sns_topic.notifications.arn
@@ -55,18 +61,37 @@ resource "aws_ssm_document" "s3_public_access_remediation" {
         ]
       },
       {
+        # A script, not aws:executeAwsApi, because ExpectedBucketOwner must
+        # be omitted when AccountId is empty, which executeAwsApi can't do.
         name   = "PutPublicAccessBlock"
-        action = "aws:executeAwsApi"
+        action = "aws:executeScript"
         inputs = {
-          Service = "s3"
-          Api     = "PutPublicAccessBlock"
-          Bucket  = "{{ ExtractBucketName.BucketName }}"
-          PublicAccessBlockConfiguration = {
-            BlockPublicAcls       = true
-            IgnorePublicAcls      = true
-            BlockPublicPolicy     = true
-            RestrictPublicBuckets = true
+          Runtime = "python3.11"
+          Handler = "handler"
+          InputPayload = {
+            BucketName = "{{ ExtractBucketName.BucketName }}"
+            AccountId  = "{{ AccountId }}"
           }
+          Script = <<-EOT
+            import boto3
+
+
+            def handler(events, context):
+                kwargs = {
+                    "Bucket": events["BucketName"],
+                    "PublicAccessBlockConfiguration": {
+                        "BlockPublicAcls": True,
+                        "IgnorePublicAcls": True,
+                        "BlockPublicPolicy": True,
+                        "RestrictPublicBuckets": True,
+                    },
+                }
+                if events.get("AccountId"):
+                    # S3 refuses the call if another account owns the bucket.
+                    kwargs["ExpectedBucketOwner"] = events["AccountId"]
+                boto3.client("s3").put_public_access_block(**kwargs)
+                return {"ExpectedBucketOwner": kwargs.get("ExpectedBucketOwner", "")}
+          EOT
         }
       },
       {
