@@ -23,6 +23,7 @@ resource "aws_apigatewayv2_stage" "approvals" {
     format = jsonencode({
       requestId      = "$context.requestId"
       ip             = "$context.identity.sourceIp"
+      userArn        = "$context.identity.userArn"
       requestTime    = "$context.requestTime"
       httpMethod     = "$context.httpMethod"
       routeKey       = "$context.routeKey"
