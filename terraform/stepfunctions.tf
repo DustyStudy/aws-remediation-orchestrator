@@ -36,6 +36,9 @@ resource "aws_iam_role" "state_machine" {
       Effect    = "Allow"
       Principal = { Service = "states.amazonaws.com" }
       Action    = "sts:AssumeRole"
+      Condition = {
+        StringEquals = { "aws:SourceAccount" = local.account_id }
+      }
     }]
   })
 }
@@ -91,8 +94,10 @@ resource "aws_sfn_state_machine" "orchestrator" {
   type     = "STANDARD" # not EXPRESS: executions can wait on human approval for up to approval_timeout_seconds, and the full execution history matters for audit review.
 
   logging_configuration {
-    log_destination        = "${aws_cloudwatch_log_group.state_machine.arn}:*"
-    include_execution_data = true
+    log_destination = "${aws_cloudwatch_log_group.state_machine.arn}:*"
+    # Execution data would log $$.Task.Token for the approval wait, and
+    # finding contents. Execution history keeps the audit detail.
+    include_execution_data = false
     level                  = "ALL"
   }
 
@@ -132,11 +137,12 @@ resource "aws_sfn_state_machine" "orchestrator" {
               Type     = "Task"
               Resource = aws_lambda_function.record_ledger.arn
               Parameters = {
-                "timestamp.$"        = "$$.State.EnteredTime"
-                "finding.$"          = "$.finding"
-                "guardrail_result.$" = "$.guardrail_result"
-                outcome              = "skipped"
-                decided_by           = "system"
+                "timestamp.$"              = "$$.State.EnteredTime"
+                "workflow_execution_arn.$" = "$$.Execution.Id"
+                "finding.$"                = "$.finding"
+                "guardrail_result.$"       = "$.guardrail_result"
+                outcome                    = "skipped"
+                decided_by                 = "system"
               }
               ResultPath = null
               OutputPath = null
@@ -175,12 +181,13 @@ resource "aws_sfn_state_machine" "orchestrator" {
               Type     = "Task"
               Resource = aws_lambda_function.record_ledger.arn
               Parameters = {
-                "timestamp.$"        = "$$.State.EnteredTime"
-                "finding.$"          = "$.finding"
-                "policy.$"           = "$.policy"
-                "guardrail_result.$" = "$.guardrail_result"
-                outcome              = "blocked"
-                decided_by           = "system"
+                "timestamp.$"              = "$$.State.EnteredTime"
+                "workflow_execution_arn.$" = "$$.Execution.Id"
+                "finding.$"                = "$.finding"
+                "policy.$"                 = "$.policy"
+                "guardrail_result.$"       = "$.guardrail_result"
+                outcome                    = "blocked"
+                decided_by                 = "system"
               }
               ResultPath = null
               OutputPath = null
@@ -201,12 +208,13 @@ resource "aws_sfn_state_machine" "orchestrator" {
               Type     = "Task"
               Resource = aws_lambda_function.record_ledger.arn
               Parameters = {
-                "timestamp.$"        = "$$.State.EnteredTime"
-                "finding.$"          = "$.finding"
-                "policy.$"           = "$.policy"
-                "guardrail_result.$" = "$.guardrail_result"
-                outcome              = "skipped"
-                decided_by           = "system"
+                "timestamp.$"              = "$$.State.EnteredTime"
+                "workflow_execution_arn.$" = "$$.Execution.Id"
+                "finding.$"                = "$.finding"
+                "policy.$"                 = "$.policy"
+                "guardrail_result.$"       = "$.guardrail_result"
+                outcome                    = "skipped"
+                decided_by                 = "system"
               }
               ResultPath = null
               OutputPath = null
@@ -217,12 +225,13 @@ resource "aws_sfn_state_machine" "orchestrator" {
               Type     = "Task"
               Resource = aws_lambda_function.record_ledger.arn
               Parameters = {
-                "timestamp.$"        = "$$.State.EnteredTime"
-                "finding.$"          = "$.finding"
-                "policy.$"           = "$.policy"
-                "guardrail_result.$" = "$.guardrail_result"
-                outcome              = "dry_run"
-                decided_by           = "system"
+                "timestamp.$"              = "$$.State.EnteredTime"
+                "workflow_execution_arn.$" = "$$.Execution.Id"
+                "finding.$"                = "$.finding"
+                "policy.$"                 = "$.policy"
+                "guardrail_result.$"       = "$.guardrail_result"
+                outcome                    = "dry_run"
+                decided_by                 = "system"
               }
               ResultPath = null
               OutputPath = null
@@ -238,6 +247,9 @@ resource "aws_sfn_state_machine" "orchestrator" {
                   "finding.$"    = "$.finding"
                   "policy.$"     = "$.policy"
                   "task_token.$" = "$$.Task.Token"
+                  # Stored on the pending item so the recheck can bind the
+                  # approval to this execution.
+                  "workflow_execution_arn.$" = "$$.Execution.Id"
                 }
               }
               TimeoutSeconds = var.approval_timeout_seconds
@@ -273,12 +285,13 @@ resource "aws_sfn_state_machine" "orchestrator" {
               Type     = "Task"
               Resource = aws_lambda_function.record_ledger.arn
               Parameters = {
-                "timestamp.$"        = "$$.State.EnteredTime"
-                "finding.$"          = "$.finding"
-                "policy.$"           = "$.policy"
-                "guardrail_result.$" = "$.guardrail_result"
-                outcome              = "denied"
-                "decided_by.$"       = "$.actor.actor"
+                "timestamp.$"              = "$$.State.EnteredTime"
+                "workflow_execution_arn.$" = "$$.Execution.Id"
+                "finding.$"                = "$.finding"
+                "policy.$"                 = "$.policy"
+                "guardrail_result.$"       = "$.guardrail_result"
+                outcome                    = "denied"
+                "decided_by.$"             = "$.actor.actor"
               }
               ResultPath = null
               OutputPath = null
@@ -292,14 +305,18 @@ resource "aws_sfn_state_machine" "orchestrator" {
               Next       = "RecheckGuardrails"
             }
             # An approval can wait for approval_timeout_seconds. Re-evaluate the
-            # circuit breaker and do-not-remediate tag before acting on it.
+            # circuit breaker and do-not-remediate tag before acting on it, and
+            # confirm the approval against the item approval_callback reserved:
+            # the task output alone could come from anyone holding the token.
             RecheckGuardrails = {
               Type     = "Task"
               Resource = aws_lambda_function.check_guardrails.arn
               Parameters = {
-                "finding.$" = "$.finding"
-                "policy.$"  = "$.policy"
-                recheck     = true
+                "finding.$"                = "$.finding"
+                "policy.$"                 = "$.policy"
+                recheck                    = true
+                "approval.$"               = "$.approval_result"
+                "workflow_execution_arn.$" = "$$.Execution.Id"
               }
               ResultSelector = { "guardrail_result.$" = "$.guardrail_result" }
               ResultPath     = "$.recheck"
@@ -318,12 +335,13 @@ resource "aws_sfn_state_machine" "orchestrator" {
               Type     = "Task"
               Resource = aws_lambda_function.record_ledger.arn
               Parameters = {
-                "timestamp.$"        = "$$.State.EnteredTime"
-                "finding.$"          = "$.finding"
-                "policy.$"           = "$.policy"
-                "guardrail_result.$" = "$.recheck.guardrail_result"
-                outcome              = "blocked"
-                "decided_by.$"       = "$.actor.actor"
+                "timestamp.$"              = "$$.State.EnteredTime"
+                "workflow_execution_arn.$" = "$$.Execution.Id"
+                "finding.$"                = "$.finding"
+                "policy.$"                 = "$.policy"
+                "guardrail_result.$"       = "$.recheck.guardrail_result"
+                outcome                    = "blocked"
+                "decided_by.$"             = "$.actor.actor"
               }
               ResultPath = null
               OutputPath = null
@@ -340,8 +358,9 @@ resource "aws_sfn_state_machine" "orchestrator" {
               Type     = "Task"
               Resource = aws_lambda_function.execute_remediation.arn
               Parameters = {
-                "finding.$" = "$.finding"
-                "policy.$"  = "$.policy"
+                "finding.$"                = "$.finding"
+                "policy.$"                 = "$.policy"
+                "workflow_execution_arn.$" = "$$.Execution.Id"
               }
               ResultPath = "$.exec"
               Retry      = [local.lambda_throttle_retry, { ErrorEquals = ["Lambda.ServiceException"], IntervalSeconds = 2, MaxAttempts = 3, BackoffRate = 2 }]
@@ -354,14 +373,15 @@ resource "aws_sfn_state_machine" "orchestrator" {
               Type     = "Task"
               Resource = aws_lambda_function.record_ledger.arn
               Parameters = {
-                "timestamp.$"        = "$$.State.EnteredTime"
-                "finding.$"          = "$.finding"
-                "policy.$"           = "$.policy"
-                "guardrail_result.$" = "$.guardrail_result"
-                "outcome.$"          = "$.exec.outcome"
-                "decided_by.$"       = "$.actor.actor"
-                "execution_id.$"     = "$.exec.execution_id"
-                "execution_status.$" = "$.exec.execution_status"
+                "timestamp.$"              = "$$.State.EnteredTime"
+                "workflow_execution_arn.$" = "$$.Execution.Id"
+                "finding.$"                = "$.finding"
+                "policy.$"                 = "$.policy"
+                "guardrail_result.$"       = "$.guardrail_result"
+                "outcome.$"                = "$.exec.outcome"
+                "decided_by.$"             = "$.actor.actor"
+                "execution_id.$"           = "$.exec.execution_id"
+                "execution_status.$"       = "$.exec.execution_status"
               }
               ResultPath = null
               OutputPath = null
@@ -372,12 +392,13 @@ resource "aws_sfn_state_machine" "orchestrator" {
               Type     = "Task"
               Resource = aws_lambda_function.record_ledger.arn
               Parameters = {
-                "timestamp.$"        = "$$.State.EnteredTime"
-                "finding.$"          = "$.finding"
-                "policy.$"           = "$.policy"
-                "guardrail_result.$" = "$.guardrail_result"
-                outcome              = "failed"
-                "decided_by.$"       = "$.actor.actor"
+                "timestamp.$"              = "$$.State.EnteredTime"
+                "workflow_execution_arn.$" = "$$.Execution.Id"
+                "finding.$"                = "$.finding"
+                "policy.$"                 = "$.policy"
+                "guardrail_result.$"       = "$.guardrail_result"
+                outcome                    = "failed"
+                "decided_by.$"             = "$.actor.actor"
               }
               ResultPath = null
               OutputPath = null
@@ -388,11 +409,12 @@ resource "aws_sfn_state_machine" "orchestrator" {
               Type     = "Task"
               Resource = aws_lambda_function.record_ledger.arn
               Parameters = {
-                "timestamp.$"    = "$$.State.EnteredTime"
-                "finding.$"      = "$.finding"
-                outcome          = "failed"
-                decided_by       = "system"
-                guardrail_result = { allowed = false, "reason.$" = "$.error.Error" }
+                "timestamp.$"              = "$$.State.EnteredTime"
+                "workflow_execution_arn.$" = "$$.Execution.Id"
+                "finding.$"                = "$.finding"
+                outcome                    = "failed"
+                decided_by                 = "system"
+                guardrail_result           = { allowed = false, "reason.$" = "$.error.Error" }
               }
               ResultPath = null
               OutputPath = null

@@ -85,7 +85,9 @@ def handler(event: dict[str, Any], _context: Any) -> dict[str, Any]:
         # Return denials as structured results too, retaining the actor.
         _sfn.send_task_success(
             taskToken=item["task_token"],
-            output=json.dumps({"decision": decision, "decided_by": actor}),
+            # approval_id lets the post-approval recheck confirm this
+            # decision against the reserved item, not the output alone.
+            output=json.dumps({"decision": decision, "decided_by": actor, "approval_id": approval_id}),
         )
     except ClientError as exc:
         if exc.response["Error"]["Code"] in ("TaskTimedOut", "TaskDoesNotExist", "InvalidToken"):

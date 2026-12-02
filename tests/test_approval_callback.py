@@ -78,7 +78,12 @@ def test_decision_is_delivered_with_authenticated_actor(callback, decision):
         assert callback.handler(event(decision=decision), None)["statusCode"] == 200
         stub.assert_no_pending_responses()
     payload = json.loads(callback._sfn.send_task_success.call_args.kwargs["output"])
-    assert payload == {"decision": decision, "decided_by": event()["requestContext"]["authorizer"]["iam"]["userArn"]}
+    assert payload == {
+        "decision": decision,
+        "decided_by": event()["requestContext"]["authorizer"]["iam"]["userArn"],
+        # The post-approval recheck looks this item up to confirm the decision.
+        "approval_id": "request-1",
+    }
 
 
 def test_delivery_failure_can_retry_the_same_reserved_decision(callback):
@@ -123,3 +128,11 @@ def test_closed_token_does_not_claim_delivery_succeeded(callback):
         response = callback.handler(event(), None)
         assert response["statusCode"] == 410
         assert "history" in response["body"]
+
+
+def test_non_ascii_signature_is_rejected_not_a_server_error(callback):
+    bad = event()
+    bad["queryStringParameters"]["sig"] = "é" * 64
+    with Stubber(callback._dynamodb.meta.client):
+        assert callback.handler(bad, None)["statusCode"] == 403
+    callback._sfn.send_task_success.assert_not_called()

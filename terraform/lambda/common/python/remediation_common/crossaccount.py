@@ -36,12 +36,11 @@ def member_client_kwargs(
 
 
 def is_onboarded(function_arn: str, account_id: str, member_account_ids: list[str]) -> bool:
-    """True when the orchestrator can act in ``account_id``. Outside org
-    mode (no member accounts) every finding is handled in this account,
-    as it always was.
+    """True when the orchestrator can act in ``account_id``: its own
+    account, or a listed member account in org mode. Outside org mode a
+    finding aggregated from another account must not be acted on here,
+    where a same-named resource could belong to someone else.
     """
-    if not member_account_ids:
-        return True
     _, own_account = _partition_and_account(function_arn)
     return account_id == own_account or account_id in member_account_ids
 

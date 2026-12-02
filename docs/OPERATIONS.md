@@ -86,6 +86,22 @@ table replacement is needed. Its TTL remains 24 hours; choose an approval
 timeout no longer than that. Waiting Map iterations count toward the five
 active-finding limit.
 
+## Upgrade to 2.1.2
+
+1. Drain or stop executions waiting for approval first. An execution started
+   before the upgrade keeps its old definition, which does not pass the
+   approval to the recheck, so its approval is blocked as
+   `approval_not_verified` and nothing runs.
+2. Expect new `blocked` ledger items: findings aggregated from another region
+   (`region_not_served`) and, outside org mode, from another account
+   (`account_not_onboarded`). Deploy per region, or use org mode, to act on them.
+3. `dry_run` and `ignore` findings no longer count toward the rate limit, so a
+   detector burst that only reaches dry-run policies cannot trip the breaker.
+4. State machine logs no longer include execution data; use execution history
+   for inputs and outputs.
+5. In org mode, re-apply modules/playbook-roles in each member account: the
+   member guardrails role gains `iam:ListUserTags` and `iam:ListRoleTags`.
+
 ## Verification
 
 ```sh
