@@ -188,3 +188,12 @@ def test_item_from_before_the_upgrade_still_counts_as_recorded(module):
     result = module.handler(status_event(security_hub_event(finding("one"))), None)
 
     assert result["already_recorded"] == ["one"]
+
+
+def test_the_lookup_reads_consistently(module):
+    # The workflow's own ledger write can land moments before this event;
+    # an eventually consistent read could miss it and record a duplicate.
+    table(module).query.return_value = {"Items": []}
+    module.handler(status_event(security_hub_event(finding("one"))), None)
+
+    assert table(module).query.call_args.kwargs["ConsistentRead"] is True

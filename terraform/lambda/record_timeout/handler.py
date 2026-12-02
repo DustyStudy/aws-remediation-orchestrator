@@ -56,6 +56,8 @@ def _recorded_during(table: Any, execution_arn: str, finding_id: str, start: str
         "KeyConditionExpression": Key("finding_id").eq(finding_id) & Key("execution_ts").between(start, stop),
         "FilterExpression": Attr("workflow_execution_arn").not_exists()
         | Attr("workflow_execution_arn").eq(execution_arn),
+        # The execution's own ledger write may land just before this event.
+        "ConsistentRead": True,
     }
     while True:
         response = table.query(**query_kwargs)
