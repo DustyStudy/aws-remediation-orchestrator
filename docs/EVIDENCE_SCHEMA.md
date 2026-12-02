@@ -8,11 +8,17 @@ last two periods that have fully ended, writing one JSON document per
 period's start:
 
 ```
-s3://<evidence_bucket_name>/remediation-orchestrator/<YYYY-MM-DD>/<account>-<region>.json
+s3://<evidence_bucket_name>/remediation-orchestrator/periods/<YYYY-MM-DD>/<account>-<region>.json
 ```
 
 For a period shorter than a day the folder is `<YYYY-MM-DDTHHZ>` (the
 period's start hour), so sub-daily periods don't overwrite each other.
+
+The folder date is the period's start, not the run date. Exporters before
+2.2.0 wrote run-date folders directly under `remediation-orchestrator/`
+(`remediation-orchestrator/<YYYY-MM-DD>/`, each covering the 24 hours before
+that run). Those objects are left as they are; the `periods/` sub-prefix
+keeps a period-start key from overwriting a run-date key with the same date.
 
 A period covers ledger entries with `period_start <= execution_ts <
 period_end`. Because the periods don't move with the run time, schedule

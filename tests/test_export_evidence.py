@@ -5,7 +5,7 @@ from unittest.mock import MagicMock
 import pytest
 
 HANDLER = "terraform/lambda/export_evidence/handler.py"
-KEY = "remediation-orchestrator/2026-09-21/123456789012-us-east-1.json"
+KEY = "remediation-orchestrator/periods/2026-09-21/123456789012-us-east-1.json"
 
 
 def row(ts, finding_id="f-1"):
@@ -68,6 +68,6 @@ def test_sub_daily_periods_are_keyed_by_their_start_hour(export):
     written = export(rows, datetime(2026, 9, 21, 18, 10, tzinfo=UTC), lookback_hours="6")
 
     assert sorted(written) == [
-        "remediation-orchestrator/2026-09-21T06Z/123456789012-us-east-1.json",
-        "remediation-orchestrator/2026-09-21T12Z/123456789012-us-east-1.json",
+        "remediation-orchestrator/periods/2026-09-21T06Z/123456789012-us-east-1.json",
+        "remediation-orchestrator/periods/2026-09-21T12Z/123456789012-us-east-1.json",
     ]

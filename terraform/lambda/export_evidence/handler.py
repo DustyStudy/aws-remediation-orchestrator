@@ -7,7 +7,7 @@ periods of ``LOOKBACK_HOURS`` (default 24: whole UTC days), aligned to the
 Unix epoch, and each run exports the last ``EXPORT_PERIODS`` periods that
 have fully ended. It writes one JSON document per (account, region) pair
 with activity in a period to S3, keyed by the period's start, at
-``s3://<bucket>/remediation-orchestrator/<YYYY-MM-DD>/<account>-<region>.json``
+``s3://<bucket>/remediation-orchestrator/periods/<YYYY-MM-DD>/<account>-<region>.json``
 (``<YYYY-MM-DDTHHZ>`` for periods shorter than a day). Because the periods
 don't move with the run time, schedule jitter can't skip or split one, a
 sub-daily schedule rewrites the same documents instead of overlapping
@@ -65,7 +65,9 @@ def handler(_event: dict[str, Any], _context: Any) -> dict[str, Any]:
             period_end=period_end.isoformat(),
         )
         stamp = f"{period_start:%Y-%m-%d}" if LOOKBACK_HOURS % 24 == 0 else f"{period_start:%Y-%m-%dT%HZ}"
-        key = f"remediation-orchestrator/{stamp}/{account_id}-{region}.json"
+        # periods/: pre-2.2.0 exporters wrote run-date folders directly under
+        # remediation-orchestrator/, and a period-start key must not overwrite them.
+        key = f"remediation-orchestrator/periods/{stamp}/{account_id}-{region}.json"
         _s3.put_object(
             Bucket=EVIDENCE_BUCKET_NAME,
             Key=key,
