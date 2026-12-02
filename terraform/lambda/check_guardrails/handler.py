@@ -88,13 +88,22 @@ def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
         _sts, function_arn, account_id, MEMBER_GUARDRAILS_ROLE_NAME
     )
     tagging = boto3.client("resourcegroupstaggingapi", **member) if member else _tagging
-    resource = guardrails.check_resource_denylist(tagging, finding["resource_arn"])
-    user_name = finding.get("principal_user_name") or ""
-    role_name = finding.get("principal_role_name") or ""
+    resource_arn = finding["resource_arn"]
+    if resource_arn and not resource_arn.startswith("arn:") and finding.get("resource_type") == "AwsS3Bucket":
+        # A bucket can be named by its bare name; its ARN has no region or account.
+        resource_arn = f"arn:{function_arn.split(':')[1]}:s3:::{resource_arn}"
+    resource = guardrails.check_resource_denylist(tagging, resource_arn)
+    # The principal a credential playbook changes, and an IAM user or role
+    # that is itself the finding's resource.
+    principals = [
+        (finding.get("principal_user_name") or "", finding.get("principal_role_name") or ""),
+        guardrails.iam_principal_from_arn(resource_arn),
+    ]
     principal = guardrails.GuardrailResult(allowed=True)
-    if user_name or role_name:
-        iam = boto3.client("iam", **member) if member else _iam
-        principal = guardrails.check_principal_denylist(iam, user_name, role_name)
+    for user_name, role_name in dict.fromkeys(principals):
+        if principal.allowed and (user_name or role_name):
+            iam = boto3.client("iam", **member) if member else _iam
+            principal = guardrails.check_principal_denylist(iam, user_name, role_name)
     denylist = resource if not resource.allowed else principal
 
     checks = [breaker, rate, denylist]

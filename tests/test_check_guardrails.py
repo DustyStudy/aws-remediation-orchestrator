@@ -327,3 +327,45 @@ def test_approval_lookup_error_fails_closed(handler):
 
     with pytest.raises(RuntimeError):
         handler.handler(recheck_event(), Context())
+
+
+@pytest.mark.parametrize("resource_arn, call, kwargs", [
+    ("arn:aws:iam::111111111111:user/team/ci-bot", "list_user_tags", {"UserName": "ci-bot"}),
+    ("arn:aws-us-gov:iam::111111111111:role/service/app-role", "list_role_tags", {"RoleName": "app-role"}),
+])
+def test_an_iam_principal_named_by_the_resource_arn_has_its_own_tag_read(handler, resource_arn, call, kwargs):
+    # Security Hub IAM.3/IAM.22 name the user as the resource, and the
+    # tagging API returns no IAM user or role tags.
+    getattr(handler._iam, call).return_value = {"Tags": [{"Key": "do-not-remediate", "Value": "true"}]}
+
+    result = handler.handler(
+        {"finding": finding("111111111111", resource_arn=resource_arn), "policy": POLICY}, Context()
+    )
+
+    getattr(handler._iam, call).assert_called_once_with(**kwargs)
+    assert result["guardrail_result"]["reason"] == "principal_tagged_do_not_remediate"
+
+
+def test_resource_principal_and_finding_principal_are_both_checked(handler):
+    handler._iam.list_user_tags.return_value = {"Tags": [{"Key": "do-not-remediate", "Value": "true"}]}
+    both = finding(
+        "111111111111", resource_arn="arn:aws:iam::111111111111:user/ci-bot", principal_role_name="app-role"
+    )
+
+    result = handler.handler({"finding": both, "policy": POLICY}, Context())
+
+    handler._iam.list_user_tags.assert_called_once_with(UserName="ci-bot")
+    handler._iam.list_role_tags.assert_called_once_with(RoleName="app-role")
+    assert result["guardrail_result"]["allowed"] is False
+
+
+def test_a_bare_bucket_name_is_checked_as_a_bucket_arn(handler):
+    handler._tagging.get_resources.return_value = {
+        "ResourceTagMappingList": [{"Tags": [{"Key": "do-not-remediate", "Value": "true"}]}]
+    }
+    bucket = finding("111111111111", resource_arn="my-bucket", resource_type="AwsS3Bucket")
+
+    result = handler.handler({"finding": bucket, "policy": POLICY}, Context())
+
+    handler._tagging.get_resources.assert_called_once_with(ResourceARNList=["arn:aws:s3:::my-bucket"])
+    assert result["guardrail_result"]["reason"] == "resource_tagged_do_not_remediate"

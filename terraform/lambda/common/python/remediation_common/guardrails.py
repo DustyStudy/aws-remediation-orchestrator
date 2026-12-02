@@ -123,8 +123,14 @@ def check_principal_denylist(iam_client: Any, user_name: str, role_name: str) ->
     workflow fails closed."""
 
     def read(call: Any, **kwargs: str) -> list[dict[str, str]]:
+        tags: list[dict[str, str]] = []
         try:
-            return call(**kwargs).get("Tags", [])
+            while True:
+                page = call(**kwargs)
+                tags += page.get("Tags", [])
+                if not page.get("IsTruncated"):
+                    return tags
+                kwargs["Marker"] = page["Marker"]
         except Exception as exc:
             if getattr(exc, "response", {}).get("Error", {}).get("Code") == "NoSuchEntity":
                 return []
@@ -139,6 +145,26 @@ def check_principal_denylist(iam_client: Any, user_name: str, role_name: str) ->
         if tag.get("Key") == DENYLIST_TAG_KEY and tag.get("Value", "").lower() == "true":
             return GuardrailResult(allowed=False, reason="principal_tagged_do_not_remediate")
     return GuardrailResult(allowed=True)
+
+
+def iam_principal_from_arn(resource_arn: str) -> tuple[str, str]:
+    """(user_name, role_name) when ``resource_arn`` names an IAM user or
+    role, as Security Hub IAM.3/IAM.22 findings do; ("", "") otherwise.
+    The tagging API returns no tags for IAM users or roles, so these are
+    read with check_principal_denylist. The name is the last path segment.
+    """
+    parts = resource_arn.split(":", 5)
+    if len(parts) != 6 or parts[0] != "arn" or parts[2] != "iam" or parts[3]:
+        return "", ""
+    kind, _, path = parts[5].partition("/")
+    name = path.rsplit("/", 1)[-1]
+    if not name:
+        return "", ""
+    if kind == "user":
+        return name, ""
+    if kind == "role":
+        return "", name
+    return "", ""
 
 
 def check_approval(
