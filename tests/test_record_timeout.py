@@ -135,3 +135,56 @@ def test_other_events_are_ignored(module, kwargs):
     result = module.handler(status_event(security_hub_event(finding("one")), **kwargs), None)
     assert result["ignored"] is True
     table(module).put_item.assert_not_called()
+
+
+def _matches(condition, item):
+    """Evaluate the few boto3 conditions record_timeout filters with."""
+    expression = condition.get_expression()
+    operator, values = expression["operator"], expression["values"]
+    if operator == "OR":
+        return any(_matches(value, item) for value in values)
+    if operator == "attribute_not_exists":
+        return values[0].name not in item
+    if operator == "=":
+        return item.get(values[0].name) == values[1]
+    raise AssertionError(f"unexpected operator {operator}")
+
+
+def _fake_query(pages):
+    """DynamoDB query over ``pages`` of key-matching items, applying any
+    FilterExpression and Limit the way DynamoDB does (Limit first)."""
+    def query(**kwargs):
+        page = pages[kwargs.get("ExclusiveStartKey", 0)]
+        items = page[: kwargs["Limit"]] if "Limit" in kwargs else page
+        if "FilterExpression" in kwargs:
+            items = [item for item in items if _matches(kwargs["FilterExpression"], item)]
+        response = {"Items": items}
+        if kwargs.get("ExclusiveStartKey", 0) + 1 < len(pages):
+            response["LastEvaluatedKey"] = kwargs.get("ExclusiveStartKey", 0) + 1
+        return response
+    return query
+
+
+def test_another_executions_item_does_not_count_as_recorded(module):
+    other = {"finding_id": "one", "workflow_execution_arn": EXECUTION.replace("run-1", "run-2")}
+    table(module).query.side_effect = _fake_query([[other]])
+    result = module.handler(status_event(security_hub_event(finding("one"))), None)
+
+    assert result["recorded"] == ["one"]
+
+
+def test_own_item_on_a_later_page_counts_as_recorded(module):
+    other = {"finding_id": "one", "workflow_execution_arn": EXECUTION.replace("run-1", "run-2")}
+    own = {"finding_id": "one", "workflow_execution_arn": EXECUTION}
+    table(module).query.side_effect = _fake_query([[other], [own]])
+    result = module.handler(status_event(security_hub_event(finding("one"))), None)
+
+    assert result["already_recorded"] == ["one"]
+    table(module).put_item.assert_not_called()
+
+
+def test_item_from_before_the_upgrade_still_counts_as_recorded(module):
+    table(module).query.side_effect = _fake_query([[{"finding_id": "one"}]])
+    result = module.handler(status_event(security_hub_event(finding("one"))), None)
+
+    assert result["already_recorded"] == ["one"]

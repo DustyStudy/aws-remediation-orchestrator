@@ -18,7 +18,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 import boto3
-from boto3.dynamodb.conditions import Key
+from boto3.dynamodb.conditions import Attr, Key
 from botocore.exceptions import ClientError
 from remediation_common import batch, ledger
 
@@ -44,12 +44,26 @@ def _execution_input(detail: dict[str, Any]) -> dict[str, Any]:
     return json.loads(raw)
 
 
-def _recorded_during(table: Any, finding_id: str, start: str, stop: str) -> bool:
-    response = table.query(
-        KeyConditionExpression=Key("finding_id").eq(finding_id) & Key("execution_ts").between(start, stop),
-        Limit=1,
-    )
-    return bool(response.get("Items"))
+def _recorded_during(table: Any, execution_arn: str, finding_id: str, start: str, stop: str) -> bool:
+    """True if this execution wrote a ledger item for the finding.
+
+    Another execution handling the same finding in the same window doesn't
+    count. Items without workflow_execution_arn predate it and still count,
+    so an upgrade can't record a finding twice. No Limit: DynamoDB applies
+    it before the filter, so it could hide a matching item.
+    """
+    query_kwargs: dict[str, Any] = {
+        "KeyConditionExpression": Key("finding_id").eq(finding_id) & Key("execution_ts").between(start, stop),
+        "FilterExpression": Attr("workflow_execution_arn").not_exists()
+        | Attr("workflow_execution_arn").eq(execution_arn),
+    }
+    while True:
+        response = table.query(**query_kwargs)
+        if response.get("Items"):
+            return True
+        if "LastEvaluatedKey" not in response:
+            return False
+        query_kwargs["ExclusiveStartKey"] = response["LastEvaluatedKey"]
 
 
 def handler(event: dict[str, Any], _context: Any) -> dict[str, Any]:
@@ -68,7 +82,7 @@ def handler(event: dict[str, Any], _context: Any) -> dict[str, Any]:
     recorded, already = [], []
     for item in batch.normalize_event(_execution_input(detail)):
         finding = item["finding"]
-        if _recorded_during(table, finding["finding_id"], window_start, window_stop):
+        if _recorded_during(table, execution_arn, finding["finding_id"], window_start, window_stop):
             already.append(finding["finding_id"])
             continue
         ledger_item = ledger.build_ledger_item(
@@ -80,8 +94,8 @@ def handler(event: dict[str, Any], _context: Any) -> dict[str, Any]:
             execution_id=None,
             execution_status="TIMED_OUT",
             timestamp=timestamp,
+            workflow_execution_arn=execution_arn,
         )
-        ledger_item["workflow_execution_arn"] = execution_arn
         try:
             table.put_item(
                 Item=ledger_item,

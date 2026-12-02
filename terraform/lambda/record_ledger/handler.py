@@ -42,6 +42,7 @@ def handler(event: dict[str, Any], _context: Any) -> dict[str, Any]:
         execution_id=execution_id,
         execution_status=execution_status,
         timestamp=timestamp,
+        workflow_execution_arn=event.get("workflow_execution_arn"),
     )
 
     table = _dynamodb.Table(LEDGER_TABLE_NAME)
