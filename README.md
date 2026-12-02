@@ -154,19 +154,20 @@ aws ssm put-parameter --overwrite --value true \
 ```
 
 Tear down with `terraform destroy`. Set `evidence_bucket_force_destroy = true`
-first, or empty the evidence bucket. [`docs/PROOF.md`](docs/PROOF.md#4-reproduce-it)
-walks through the approval path as well.
+first, or empty the evidence bucket. [`docs/OPERATIONS.md`](docs/OPERATIONS.md)
+walks through approving or denying a request with `scripts/decide.py`.
 
 ## Testing
 
 ```bash
-pip install -r requirements-dev.txt
+pip install --require-hashes -r requirements-dev.txt   # Python 3.12
 pytest tests/ -q          # remediation_common, playbook scripts, Wiz bridge
 ruff check terraform tests scripts
 ```
 
-CI (`.github/workflows/lint-and-scan.yml`) runs pytest/ruff, plus
-`terraform fmt`/`validate`/`tflint`/Checkov, on every push and PR.
+CI (`.github/workflows/lint-and-scan.yml`) runs compileall, pytest and ruff,
+plus `terraform fmt`/`validate`/`test`/`tflint`/Checkov, on every push and PR.
+`security-scan.yml` (Gitleaks, Trivy, zizmor) and `codeql.yml` run alongside.
 
 ## What the live runs check
 
@@ -219,7 +220,7 @@ aws-remediation-orchestrator/
 │   │   ├── common/python/remediation_common/  # shared logic, packaged as a Lambda layer
 │   │   ├── normalize_finding/  lookup_policy/  check_guardrails/
 │   │   ├── request_approval/   approval_callback/  execute_remediation/
-│   │   └── record_ledger/      export_evidence/
+│   │   └── record_ledger/      record_timeout/  export_evidence/
 │   ├── ssm-documents*.tf        # the six playbooks this repo owns
 │   ├── ssm-documents/scripts/   # their inline aws:executeScript steps
 │   ├── modules/playbook-roles/  # the playbooks' IAM roles; also applied in member accounts (org mode)
@@ -231,6 +232,7 @@ aws-remediation-orchestrator/
 │   ├── kms-data.tf / lambda-common.tf / secrets.tf / s3.tf / ssm-parameter.tf
 │   └── terraform.tfvars.example
 ├── examples/org-mode/           # hub and two member accounts, with a live test script
+├── scripts/decide.py            # approver CLI: IAM-signed approve/deny
 ├── tests/                       # pytest unit tests
 └── docs/
     ├── ARCHITECTURE.md
@@ -239,7 +241,8 @@ aws-remediation-orchestrator/
     ├── ORG_MODE.md
     ├── POLICY_REGISTRY.md
     ├── EVIDENCE_SCHEMA.md
-    └── PROOF.md
+    ├── PROOF.md
+    └── proof/                   # evidence JSON from the live runs
 ```
 
 ## License
