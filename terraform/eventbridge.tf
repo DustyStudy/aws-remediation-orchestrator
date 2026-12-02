@@ -29,6 +29,9 @@ resource "aws_iam_role" "eventbridge_start_execution" {
       Effect    = "Allow"
       Principal = { Service = "events.amazonaws.com" }
       Action    = "sts:AssumeRole"
+      Condition = {
+        StringEquals = { "aws:SourceAccount" = local.account_id }
+      }
     }]
   })
 }

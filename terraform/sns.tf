@@ -33,7 +33,7 @@ resource "aws_sns_topic_policy" "notifications" {
       Action    = "sns:Publish"
       Resource  = aws_sns_topic.notifications.arn
       Condition = {
-        ArnLike = { "aws:PrincipalArn" = local.member_automation_role_pattern }
+        ArnLike = { "aws:PrincipalArn" = local.member_automation_role_arns }
       }
     }] : [])
   })

@@ -83,7 +83,11 @@ SSM Automation ◀── assume member-execution-role ◀───── execute
 | `<prefix>-*-automation-role` (six) | `ssm.amazonaws.com` | The same permissions as in the hub, scoped to the member account, plus publish to the hub's notifications topic |
 
 The hub's topic policy and data key policy allow the member playbook
-roles, and only those, to publish results.
+roles, and only those, to publish results. They name the six roles
+exactly (`<prefix>-s3-automation-role`, `-credentials-`, `-sg-`,
+`-isolation-`, `-stale-keys-` and `-revoke-sessions-automation-role`),
+so another role a member account creates under a similar name cannot
+publish approval or result emails or use the data key.
 
 ## Limits
 
@@ -94,8 +98,10 @@ roles, and only those, to publish results.
   the hub's region, where a regional resource such as a security group
   doesn't exist, so expect it to fail.
 - **Playbooks this deployment owns.** A document from
-  `external_ssm_document_arns` is started in the member account as it is;
-  sharing it and its role there is up to the deployment that owns it.
+  `external_ssm_document_arns` runs for findings from the hub account
+  only. The member execution role may start only this deployment's own
+  `<prefix>-*` documents, so a member account's finding routed to an
+  external document fails with access denied and is recorded as failed.
 - **Explicit account list.** Documents are shared by account ID, so a new
   account needs adding to `org_member_account_ids` and the roles applying
   there. Until then its findings are recorded as `account_not_onboarded`.

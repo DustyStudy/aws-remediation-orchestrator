@@ -34,14 +34,6 @@ resource "aws_iam_role_policy" "export_evidence" {
       },
       {
         Effect   = "Allow"
-        Action   = ["kms:GenerateDataKey*", "kms:Decrypt"]
-        Resource = "*"
-        Condition = {
-          StringEquals = { "kms:ViaService" = "s3.${local.region}.amazonaws.com" }
-        }
-      },
-      {
-        Effect   = "Allow"
         Action   = ["sqs:SendMessage"]
         Resource = aws_sqs_queue.export_evidence_dlq.arn
       },

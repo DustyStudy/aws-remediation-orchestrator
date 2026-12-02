@@ -1,7 +1,13 @@
 variable "name_prefix" {
   type        = string
-  description = "Prefix used for naming all resources created by this module."
+  description = "Prefix used for naming all resources created by this module. Lowercase letters, digits and hyphens, at most 24 characters. The access-logs bucket name (prefix + 40 characters in a region with a 14-character name such as ap-southeast-1) must also fit S3's 63-character limit, which a plan checks against the actual region."
   default     = "remediation-orchestrator"
+
+  validation {
+    # Bucket names (s3.tf) allow only lowercase letters, digits and hyphens.
+    condition     = can(regex("^[a-z0-9][a-z0-9-]{0,23}$", var.name_prefix))
+    error_message = "name_prefix must be 1-24 lowercase letters, digits or hyphens, starting with a letter or digit."
+  }
 }
 
 variable "notification_email" {
@@ -86,12 +92,38 @@ variable "policy_registry_seed" {
     condition     = contains(keys(var.policy_registry_seed), "default")
     error_message = "policy_registry_seed must include a \"default\" item."
   }
+
+  validation {
+    # The values remediation_common/policy.py and the state machine's
+    # ModeChoice accept; anything else would fail every matching finding.
+    condition     = alltrue([for item in values(var.policy_registry_seed) : contains(["auto", "approval_required", "dry_run", "ignore"], item.mode)])
+    error_message = "Every policy_registry_seed item's mode must be one of auto, approval_required, dry_run, ignore."
+  }
 }
 
 variable "external_ssm_document_arns" {
   type        = list(string)
-  description = "ARNs of SSM Automation documents owned by other deployments that a policy_registry_seed item points at via action_document. The orchestrator's execution role is granted ssm:StartAutomationExecution on exactly these ARNs plus the documents it creates itself - nothing broader."
+  description = <<-EOT
+    ARNs of SSM Automation documents owned by other deployments that a
+    policy_registry_seed item points at via action_document. The
+    orchestrator's execution role is granted ssm:StartAutomationExecution
+    on exactly these ARNs plus the documents it creates itself - nothing
+    broader.
+
+    Trust model: an external document runs with this deployment's
+    privileges (the execution role may pass every playbook automation
+    role), so whoever can edit the document controls what runs. List only
+    documents you control. Each entry must be a full SSM document ARN, no
+    wildcards. External documents run for findings from this (hub) account
+    only; in org mode a member account's execution role can start only
+    this deployment's own documents. See docs/POLICY_REGISTRY.md.
+  EOT
   default     = []
+
+  validation {
+    condition     = alltrue([for arn in var.external_ssm_document_arns : can(regex("^arn:aws(-us-gov|-cn)?:ssm:[a-z0-9-]+:[0-9]{12}:document/[A-Za-z0-9_.-]{3,128}$", arn))])
+    error_message = "Each external_ssm_document_arns entry must be a full SSM document ARN (arn:<partition>:ssm:<region>:<account>:document/<name>) with no wildcards."
+  }
 }
 
 variable "org_member_account_ids" {

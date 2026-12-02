@@ -32,7 +32,7 @@ resource "aws_secretsmanager_secret_version" "webhook_secret" {
 
 resource "aws_sns_topic" "audit" {
   name              = "${var.name_prefix}-wiz-finding-bridge"
-  kms_master_key_id = "alias/aws/sns"
+  kms_master_key_id = aws_kms_key.log_encryption.arn
 }
 
 resource "aws_sns_topic_subscription" "email" {
@@ -43,8 +43,9 @@ resource "aws_sns_topic_subscription" "email" {
 }
 
 resource "aws_kms_key" "log_encryption" {
-  description         = "Encrypts the ${var.name_prefix} Wiz finding bridge Lambda's log group, API Gateway access log group, and the webhook secret."
-  enable_key_rotation = true
+  description             = "Encrypts the ${var.name_prefix} Wiz finding bridge Lambda's log group, API Gateway access log group, webhook secret and audit topic."
+  enable_key_rotation     = true
+  deletion_window_in_days = 30
 
   policy = jsonencode({
     Version = "2012-10-17"
@@ -69,8 +70,13 @@ resource "aws_kms_key" "log_encryption" {
         ]
         Resource = "*"
         Condition = {
-          ArnLike = {
-            "kms:EncryptionContext:aws:logs:arn" = "arn:${data.aws_partition.current.partition}:logs:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:log-group:*"
+          # Only this module's two log groups (aws_cloudwatch_log_group.bridge
+          # and .api_access); named here because they depend on this key.
+          ArnEquals = {
+            "kms:EncryptionContext:aws:logs:arn" = [
+              "arn:${data.aws_partition.current.partition}:logs:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:log-group:/aws/lambda/${var.name_prefix}-wiz-webhook-bridge",
+              "arn:${data.aws_partition.current.partition}:logs:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:log-group:/aws/apigateway/${var.name_prefix}-wiz-webhook",
+            ]
           }
         }
       },
