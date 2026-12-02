@@ -33,6 +33,7 @@ understands.
     "blocked_by_guardrail": 1,
     "denied": 1,
     "failed": 0,
+    "timed_out": 0,
     "period_start": "2026-09-21T06:00:00+00:00",
     "period_end": "2026-09-22T06:00:00+00:00"
   },
@@ -47,12 +48,12 @@ understands.
   "region": "us-east-1",
   "schema_version": "1.0",
   "status": "pass",
-  "summary": "14 finding(s) evaluated between 2026-09-21T06:00:00+00:00 and 2026-09-22T06:00:00+00:00; 6 remediated, 3 dry-run, 1 blocked by guardrail, 1 denied, 0 failed",
+  "summary": "14 finding(s) evaluated between 2026-09-21T06:00:00+00:00 and 2026-09-22T06:00:00+00:00; 6 remediated, 3 dry-run, 1 blocked by guardrail, 1 denied, 0 failed, 0 timed out",
   "title": "Automated remediation actions"
 }
 ```
 
-`status` is `"fail"` if any ledger entry in the period failed execution,
+`status` is `"fail"` if any ledger entry in the period failed execution or timed out,
 `"pass"` if the period had activity with no failures, and `"info"` if
 there was no activity at all - the same three-state convention
 `grc-evidence-automation`'s own collectors use.
