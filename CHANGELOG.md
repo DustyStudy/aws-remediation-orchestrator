@@ -10,8 +10,10 @@ follow [Semantic Versioning](https://semver.org/).
 
 Upgrade notes: drain executions waiting for approval before applying (an
 approval requested by the old definition is blocked as
-`approval_not_verified`), and re-apply `modules/playbook-roles` in each
-member account. See `docs/OPERATIONS.md` "Upgrade to 2.2.0".
+`approval_not_verified`); apply `modules/playbook-roles` in each member
+account before the hub; merge any evidence bucket policy added outside
+Terraform; point evidence consumers at the new `periods/` prefix. See
+`docs/OPERATIONS.md` "Upgrade to 2.2.0".
 
 ### Security
 - Policy matching and the severity floor read the provider-owned
@@ -26,18 +28,23 @@ member account. See `docs/OPERATIONS.md` "Upgrade to 2.2.0".
   State machine logs no longer include execution data (they contained
   task tokens).
 - `do-not-remediate` is also checked on the IAM user or role a credential
-  playbook changes (`principal_tagged_do_not_remediate`). Before, a
-  GuardDuty access-key finding skipped the tag check entirely.
+  playbook changes or that a finding names as its resource (Security Hub
+  IAM.3/IAM.22), reading IAM's own tags with pagination
+  (`principal_tagged_do_not_remediate`). Before, a GuardDuty access-key
+  finding skipped the tag check entirely, and the Resource Groups Tagging
+  API never returned IAM tags. An S3 finding naming its bucket without an
+  ARN is now checked too.
 - Outside org mode, findings from other accounts are blocked
   (`account_not_onboarded`); in any mode, findings aggregated from other
   regions are blocked (`region_not_served`). Before, either could change a
   same-named resource in the deployment's own account or act on S3/IAM
   across regions.
-- `DeactivateStaleAccessKeys` refuses a user ARN from another account, and
-  `S3PublicAccessRemediation` passes the finding's account as
-  `ExpectedBucketOwner` (new optional `AccountId` parameter).
-- `external_ssm_document_arns` must be full SSM document ARNs, with no
-  wildcards. The docs state that external documents run with the hub's
+- `DeactivateStaleAccessKeys` accepts only an IAM user ARN in its own
+  account, and this deployment's `S3PublicAccessRemediation` passes the
+  finding's account as `ExpectedBucketOwner` (new optional `AccountId`
+  parameter).
+- `external_ssm_document_arns` must be full SSM document ARNs (Amazon-owned
+  documents included), with no wildcards. The docs state that external documents run with the hub's
   privileges and only for hub-account findings.
 - Both S3 buckets deny requests without TLS.
 - The Wiz bridge topic uses the module's own KMS key instead of
@@ -62,12 +69,14 @@ member account. See `docs/OPERATIONS.md` "Upgrade to 2.2.0".
 - Notification subjects drop characters SNS rejects, so a finding title
   with a line break can no longer fail the whole batch.
 - The evidence export covers fixed, closed UTC periods of
-  `evidence_lookback_hours`, keyed by period start, and re-exports the
-  previous period. Before, a rolling window missed rows written late or
-  near the run time, and sub-daily schedules overwrote each other.
+  `evidence_lookback_hours`, and re-exports the previous period. Before, a
+  rolling window missed rows written late or near the run time, and
+  sub-daily schedules overwrote each other.
 - Every SSM Automation terminal status is recognised
-  (`CompletedWithSuccess` is a success), and a playbook still running at
-  the poll deadline is recorded as such.
+  (`CompletedWithSuccess` is a success, `ChangeCalendarOverrideRejected` a
+  failure), and a playbook still running at the poll deadline is recorded
+  as such.
+- `record_timeout` reads the ledger with strong consistency.
 - A retried `ExecuteRemediation` invocation can't start a playbook twice
   (idempotent `ClientToken`).
 - A non-ASCII approval signature returns 403 instead of 500.
@@ -75,11 +84,18 @@ member account. See `docs/OPERATIONS.md` "Upgrade to 2.2.0".
   again (the lock had lost pytest's `colorama` dependency).
 
 ### Changed
-- `name_prefix` is validated (lowercase letters, digits, hyphens, at most
-  24 characters), plan fails when the access-logs bucket name would exceed
-  63 characters in the region, and policy registry `mode` values are
-  validated.
-- The evidence object's date folder is the period start, not the run date.
+- Evidence reports are written to
+  `remediation-orchestrator/periods/<period start>/<account>-<region>.json`.
+  Reports from earlier versions stay where they were and are never
+  overwritten. A consumer reading the old run-date folders must switch to
+  the new prefix.
+- Validation: `name_prefix` (lowercase letters, digits, hyphens, at most
+  32 characters, the limit for the derived IAM role names), plan fails
+  when the access-logs bucket name would exceed 63 characters in the
+  region, policy registry `mode` values, and `evidence_lookback_hours`
+  (must divide 24 or be a multiple of it; it is now the period length).
+- The module manages the evidence bucket's policy (TLS deny). A policy
+  added outside Terraform is replaced; merge its statements first.
 
 ### Documentation
 - SECURITY.md lists supported versions; EVIDENCE_SCHEMA, POLICY_REGISTRY,
