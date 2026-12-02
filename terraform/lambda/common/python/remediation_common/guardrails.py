@@ -118,12 +118,23 @@ def check_principal_denylist(iam_client: Any, user_name: str, role_name: str) ->
     """The credential playbooks change an IAM user or role that the
     finding's resource ARN does not name (an access key id, or the
     instance the role's credentials left). Check that principal's own tag.
-    Errors propagate, so the workflow fails closed."""
+    A principal that no longer exists (or a GuardDuty sample finding's
+    made-up name) has no tag to honor. Other errors propagate, so the
+    workflow fails closed."""
+
+    def read(call: Any, **kwargs: str) -> list[dict[str, str]]:
+        try:
+            return call(**kwargs).get("Tags", [])
+        except Exception as exc:
+            if getattr(exc, "response", {}).get("Error", {}).get("Code") == "NoSuchEntity":
+                return []
+            raise
+
     tags = []
     if user_name:
-        tags += iam_client.list_user_tags(UserName=user_name).get("Tags", [])
+        tags += read(iam_client.list_user_tags, UserName=user_name)
     if role_name:
-        tags += iam_client.list_role_tags(RoleName=role_name).get("Tags", [])
+        tags += read(iam_client.list_role_tags, RoleName=role_name)
     for tag in tags:
         if tag.get("Key") == DENYLIST_TAG_KEY and tag.get("Value", "").lower() == "true":
             return GuardrailResult(allowed=False, reason="principal_tagged_do_not_remediate")

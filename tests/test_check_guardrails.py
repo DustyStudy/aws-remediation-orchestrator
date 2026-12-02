@@ -248,6 +248,23 @@ def test_tagged_role_is_read_in_the_member_account(handler, monkeypatch):
     assert result["guardrail_result"]["reason"] == "principal_tagged_do_not_remediate"
 
 
+class NoSuchEntity(Exception):
+    response = {"Error": {"Code": "NoSuchEntity"}}
+
+
+def test_principal_that_no_longer_exists_is_not_a_pipeline_failure(handler):
+    # GuardDuty sample findings name "GeneratedFindingUserName"; a real
+    # finding can outlive its user. Neither has a tag left to honor.
+    handler._iam.list_user_tags.side_effect = NoSuchEntity()
+
+    result = handler.handler(
+        {"finding": finding("111111111111", principal_user_name="GeneratedFindingUserName"), "policy": POLICY},
+        Context(),
+    )
+
+    assert result["guardrail_result"]["allowed"] is True
+
+
 def test_principal_tag_read_error_fails_closed(handler):
     handler._iam.list_user_tags.side_effect = RuntimeError("AccessDenied")
 
