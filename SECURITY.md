@@ -24,7 +24,7 @@ Out of scope: vulnerabilities in AWS services themselves (report those to AWS), 
 
 | Version | Supported |
 |---|---|
-| 2.1.x (latest release) | Yes |
-| < 2.1 | No - upgrade to the latest release |
+| 2.2.x (latest release) | Yes |
+| < 2.2 | No - upgrade to the latest release |
 
 Fixes land on `main` and ship in the next release (see `CHANGELOG.md`).

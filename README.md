@@ -169,7 +169,7 @@ CI (`.github/workflows/lint-and-scan.yml`) runs compileall, pytest and ruff,
 plus `terraform fmt`/`validate`/`test`/`tflint`/Checkov, on every push and PR.
 `security-scan.yml` (Gitleaks, Trivy, zizmor) and `codeql.yml` run alongside.
 
-**Latest results (2.2.0 release candidate, 2026-12-01):** from a fresh clone
+**Latest results (2.2.0 release, 2026-12-01):** from a fresh clone
 and a fresh hash-pinned install, compileall, ruff, pytest (278 passed),
 `terraform fmt`, `validate` and `test` (21 runs passed) all pass. These
 mock AWS. The 2.2.0 changes to guardrails, approval verification, evidence
