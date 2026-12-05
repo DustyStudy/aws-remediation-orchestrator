@@ -42,6 +42,7 @@ def handler(events, _context):
     if (
         len(arn_parts) != 6
         or arn_parts[0] != "arn"
+        or not arn_parts[1]
         or arn_parts[2] != "iam"
         or arn_parts[3]
         or not arn_parts[5].startswith("user/")

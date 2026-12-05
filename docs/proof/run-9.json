@@ -1,0 +1,817 @@
+{
+  "run_id": "run-9",
+  "date": "2026-12-05",
+  "revision": "788a88c",
+  "branch": "main (2.2.0 release candidate, untagged)",
+  "deployed_resources": 148,
+  "region": "us-east-1",
+  "partition": "aws",
+  "accounts": {
+    "hub": "<hub>",
+    "member-a": "<member-a>",
+    "member-b": "<member-b>",
+    "management": "<management> (test-user StackSet only)"
+  },
+  "setup": {
+    "variables": "examples/org-mode/terraform.tfvars.example with the sandbox profiles and account IDs",
+    "plan": "148 to add, 0 to change, 0 to destroy; fresh local state",
+    "order": "live_test.py setup/auto/approval/breaker/collect/cleanup, then live_test_playbooks.py setup/send/deny/collect/cleanup, then teardown"
+  },
+  "approval": {
+    "browser_get_of_signed_link": "shows the request; 'No decision has been submitted'",
+    "approve": "scripts/decide.py --profile <hub>: 'Decision delivered.'; ledger executed, decided_by the hub role session; RevokeRoleSessions Success; role carries AWSRevokeOlderSessions",
+    "deny": "live_test_playbooks.py deny: HTTP 200; ledger denied, decided_by the hub role session; no automation ran",
+    "timeout": "ledger denied, decided_by 'system (approval timed out)'"
+  },
+  "s3_expected_bucket_owner": {
+    "automation": "remediation-orchestrator-S3PublicAccessRemediation in member-a: Success; steps ExtractBucketName, PutPublicAccessBlock, NotifyStep all Success",
+    "parameters.AccountId": "<member-a>"
+  },
+  "rate_limit_and_breaker": "7 findings on the dry_run live-test-rate-limit policy (limit 2/hour): all dry_run, /remediation-orchestrator/paused never created. 2.2.0 counts only auto and approval_required findings",
+  "evidence_export_periods": {
+    "change_for_the_run": "LOOKBACK_HOURS set to 1 on the sandbox export Lambda only, so the last ended UTC hour could be exported without waiting a day",
+    "documents_written": [
+      "remediation-orchestrator/periods/2026-12-05T19Z/<hub>-us-east-1.json",
+      "remediation-orchestrator/periods/2026-12-05T19Z/<member-b>-us-east-1.json",
+      "remediation-orchestrator/periods/2026-12-05T19Z/<member-a>-us-east-1.json"
+    ],
+    "ledger_items_processed": 21,
+    "summaries": {
+      "<hub>": "1 evaluated; 1 remediated, 0 dry-run, 0 blocked, 0 denied, 0 failed, 0 timed out",
+      "<member-b>": "3 evaluated; 2 remediated, 1 dry-run, 0 blocked, 0 denied, 0 failed, 0 timed out",
+      "<member-a>": "17 evaluated; 5 remediated, 9 dry-run, 1 blocked, 2 denied, 0 failed, 0 timed out"
+    }
+  },
+  "teardown": "terraform destroy: 148 destroyed (the first attempt failed when the hashicorp/random plugin did not respond; a rerun succeeded). Read back afterwards in all four accounts: no Lambda, state machine, table, bucket, topic, queue, API, SSM document or parameter, log group, rule, alarm, IAM role or user, instance, snapshot, isolation group or StackSet with the run's names. Customer managed keys PendingDeletion",
+  "live_test": {
+    "run_id": "20261205T193359",
+    "accounts": {
+      "hub": "<hub>",
+      "member-a": "<member-a>",
+      "member-b": "<member-b>"
+    },
+    "findings": {
+      "s3-hub": {
+        "finding_account": "hub",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "Success",
+            "generator_id": "security-control/S3.8",
+            "mode": "auto",
+            "finding_id": "live-test/20261205T193359/s3-hub",
+            "resource_type": "AwsS3Bucket",
+            "action_document": "remediation-orchestrator-S3PublicAccessRemediation",
+            "account_id": "<hub>",
+            "policy_id": "s3-public-access",
+            "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:bbe3f018-8de3-9671-72d6-bc9413b76b00_97c67ac1-db70-1fe0-44a1-1abac04da68b",
+            "resource_arn": "arn:aws:s3:::orch-live-test-<hub>-hub",
+            "severity_label": "HIGH",
+            "execution_id": "3fff46a0-8407-5ac8-aa78-46f6961c8ff5",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-east-1",
+            "outcome": "executed",
+            "nist_controls": [
+              "AC-3",
+              "SC-7"
+            ],
+            "title": "S3 general purpose buckets should block public access",
+            "execution_ts": "2026-12-05T19:34:43.369Z"
+          }
+        ],
+        "automation": {
+          "ran_in": "hub",
+          "document": "remediation-orchestrator-S3PublicAccessRemediation",
+          "status": "Success",
+          "executed_by": "arn:aws:sts::<hub>:assumed-role/remediation-orchestrator-execute-remediation-role/remediation-orchestrator-execute-remediation",
+          "steps": {
+            "ExtractBucketName": "Success",
+            "PutPublicAccessBlock": "Success",
+            "NotifyStep": "Success"
+          }
+        }
+      },
+      "s3-member": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "Success",
+            "generator_id": "security-control/S3.8",
+            "mode": "auto",
+            "finding_id": "live-test/20261205T193359/s3-member",
+            "resource_type": "AwsS3Bucket",
+            "account_id": "<member-a>",
+            "action_document": "remediation-orchestrator-S3PublicAccessRemediation",
+            "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:f83c4faf-d913-8624-c8f0-c6a6a339c3e2_a7873249-bf9b-095d-9f34-0f4b96e2e917",
+            "policy_id": "s3-public-access",
+            "resource_arn": "arn:aws:s3:::orch-live-test-<member-a>-member",
+            "severity_label": "HIGH",
+            "execution_id": "fb719adb-fa96-568f-b5cf-cfae664c30e2",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-east-1",
+            "outcome": "executed",
+            "nist_controls": [
+              "AC-3",
+              "SC-7"
+            ],
+            "title": "S3 general purpose buckets should block public access",
+            "execution_ts": "2026-12-05T19:34:43.841Z"
+          }
+        ],
+        "automation": {
+          "ran_in": "member-a",
+          "document": "arn:aws:ssm:us-east-1:<hub>:document/remediation-orchestrator-S3PublicAccessRemediation",
+          "status": "Success",
+          "executed_by": "arn:aws:sts::<member-a>:assumed-role/remediation-orchestrator-member-execution-role/remediation-orchestrator",
+          "steps": {
+            "ExtractBucketName": "Success",
+            "PutPublicAccessBlock": "Success",
+            "NotifyStep": "Success"
+          }
+        }
+      },
+      "s3-denylisted": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "",
+            "generator_id": "security-control/S3.8",
+            "mode": "auto",
+            "finding_id": "live-test/20261205T193359/s3-denylisted",
+            "resource_type": "AwsS3Bucket",
+            "account_id": "<member-a>",
+            "action_document": "remediation-orchestrator-S3PublicAccessRemediation",
+            "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:49bc90de-8d1b-d59d-00ee-b929a897ba74_e06a5ea1-4fdd-923a-a7db-85a176f5579a",
+            "policy_id": "s3-public-access",
+            "resource_arn": "arn:aws:s3:::orch-live-test-<member-a>-denylisted",
+            "severity_label": "HIGH",
+            "execution_id": "",
+            "guardrail_allowed": false,
+            "guardrail_reason": "resource_tagged_do_not_remediate",
+            "region": "us-east-1",
+            "outcome": "blocked",
+            "nist_controls": [
+              "AC-3",
+              "SC-7"
+            ],
+            "title": "S3 general purpose buckets should block public access",
+            "execution_ts": "2026-12-05T19:34:36.314Z"
+          }
+        ]
+      },
+      "sg-member": {
+        "finding_account": "member-b",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "Success",
+            "generator_id": "security-control/EC2.13",
+            "mode": "auto",
+            "finding_id": "live-test/20261205T193359/sg-member",
+            "resource_type": "AwsEc2SecurityGroup",
+            "action_document": "remediation-orchestrator-RevokeOpenSshRdpIngress",
+            "account_id": "<member-b>",
+            "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:e9d8e862-d683-6f55-7b6d-95339714574b_7c91ce6d-ae32-7ee5-0453-2e20608af834",
+            "policy_id": "open-ssh",
+            "resource_arn": "arn:aws:ec2:us-east-1:<member-b>:security-group/sg-03d8dec13a48b9846",
+            "severity_label": "HIGH",
+            "execution_id": "0565f912-7c06-5f81-a8bd-a7b547ca81fa",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-east-1",
+            "outcome": "executed",
+            "nist_controls": [
+              "SC-7",
+              "AC-4"
+            ],
+            "title": "Security groups should not allow ingress from 0.0.0.0/0 or ::/0 to port 22",
+            "execution_ts": "2026-12-05T19:34:50.997Z"
+          }
+        ],
+        "automation": {
+          "ran_in": "member-b",
+          "document": "arn:aws:ssm:us-east-1:<hub>:document/remediation-orchestrator-RevokeOpenSshRdpIngress",
+          "status": "Success",
+          "executed_by": "arn:aws:sts::<member-b>:assumed-role/remediation-orchestrator-member-execution-role/remediation-orchestrator",
+          "steps": {
+            "RevokeOpenIngress": "Success",
+            "NotifyStep": "Success"
+          }
+        }
+      },
+      "role-sessions": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "arn:aws:sts::<hub>:assumed-role/OrganizationAccountAccessRole/botocore-session-1796499468",
+            "execution_status": "Success",
+            "generator_id": "live-test/guardduty-shaped",
+            "mode": "approval_required",
+            "finding_id": "live-test/20261205T193359/role-sessions",
+            "resource_type": "AwsIamAccessKey",
+            "action_document": "remediation-orchestrator-RevokeRoleSessions",
+            "account_id": "<member-a>",
+            "policy_id": "guardduty-role-credential-exfiltration",
+            "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:08304876-61cf-1b8f-260e-10f30d236b53_a1273ff0-12f8-caa4-f196-5f013bc871ec",
+            "resource_arn": "AWS::IAM::AccessKey:ASIALIVETESTEXAMPLE",
+            "severity_label": "HIGH",
+            "execution_id": "838ecbc2-47d4-56cd-8884-c874854fb34e",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-east-1",
+            "outcome": "executed",
+            "nist_controls": [
+              "AC-2",
+              "IR-4",
+              "IA-5"
+            ],
+            "title": "Credentials for an instance role were used from an external IP address",
+            "execution_ts": "2026-12-05T19:37:59.253Z"
+          }
+        ],
+        "automation": {
+          "ran_in": "member-a",
+          "document": "arn:aws:ssm:us-east-1:<hub>:document/remediation-orchestrator-RevokeRoleSessions",
+          "status": "Success",
+          "executed_by": "arn:aws:sts::<member-a>:assumed-role/remediation-orchestrator-member-execution-role/remediation-orchestrator",
+          "steps": {
+            "RevokeSessions": "Success",
+            "NotifyStep": "Success"
+          }
+        }
+      },
+      "rate-1": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "",
+            "generator_id": "live-test/rate-limit",
+            "mode": "dry_run",
+            "finding_id": "live-test/20261205T193359/rate-1",
+            "resource_type": "Other",
+            "account_id": "<member-a>",
+            "action_document": "",
+            "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:13f0b6fd-775b-9cc3-61f1-eea964a07663_8941cdc9-fde9-4393-18f3-5b099a290e02",
+            "policy_id": "live-test-rate-limit",
+            "resource_arn": "live-test-rate-1",
+            "severity_label": "LOW",
+            "execution_id": "",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-east-1",
+            "outcome": "dry_run",
+            "nist_controls": [],
+            "title": "Rate limit test 1",
+            "execution_ts": "2026-12-05T19:38:42.811Z"
+          }
+        ]
+      },
+      "rate-2": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "",
+            "generator_id": "live-test/rate-limit",
+            "mode": "dry_run",
+            "finding_id": "live-test/20261205T193359/rate-2",
+            "resource_type": "Other",
+            "action_document": "",
+            "account_id": "<member-a>",
+            "policy_id": "live-test-rate-limit",
+            "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:6076c1dc-8b2f-79b2-ce20-a76335bc48af_c417f77a-d7cd-513a-aa49-2e5c2048dd88",
+            "resource_arn": "live-test-rate-2",
+            "severity_label": "LOW",
+            "execution_id": "",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-east-1",
+            "outcome": "dry_run",
+            "nist_controls": [],
+            "title": "Rate limit test 2",
+            "execution_ts": "2026-12-05T19:39:11.709Z"
+          }
+        ]
+      },
+      "rate-3": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "",
+            "generator_id": "live-test/rate-limit",
+            "mode": "dry_run",
+            "finding_id": "live-test/20261205T193359/rate-3",
+            "resource_type": "Other",
+            "action_document": "",
+            "account_id": "<member-a>",
+            "policy_id": "live-test-rate-limit",
+            "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:8b9eecc4-83d5-d3e1-9027-83ecf9a889ee_0f319ca2-f899-9810-9a8d-2af454036c6a",
+            "resource_arn": "live-test-rate-3",
+            "severity_label": "LOW",
+            "execution_id": "",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-east-1",
+            "outcome": "dry_run",
+            "nist_controls": [],
+            "title": "Rate limit test 3",
+            "execution_ts": "2026-12-05T19:39:31.986Z"
+          }
+        ]
+      },
+      "rate-4": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "",
+            "generator_id": "live-test/rate-limit",
+            "mode": "dry_run",
+            "finding_id": "live-test/20261205T193359/rate-4",
+            "resource_type": "Other",
+            "action_document": "",
+            "account_id": "<member-a>",
+            "policy_id": "live-test-rate-limit",
+            "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:c875476a-dd37-a608-acf5-c2cb0ab556f9_0070b525-4a45-76e0-e9aa-cfd5b2ca2bef",
+            "resource_arn": "live-test-rate-4",
+            "severity_label": "LOW",
+            "execution_id": "",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-east-1",
+            "outcome": "dry_run",
+            "nist_controls": [],
+            "title": "Rate limit test 4",
+            "execution_ts": "2026-12-05T19:39:45.609Z"
+          }
+        ]
+      },
+      "rate-5": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "",
+            "generator_id": "live-test/rate-limit",
+            "mode": "dry_run",
+            "finding_id": "live-test/20261205T193359/rate-5",
+            "resource_type": "Other",
+            "action_document": "",
+            "account_id": "<member-a>",
+            "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:5db56148-3796-30e7-7dce-21d3ff40bbc6_6585b823-324f-f931-db26-a4d33c32b3d3",
+            "policy_id": "live-test-rate-limit",
+            "resource_arn": "live-test-rate-5",
+            "severity_label": "LOW",
+            "execution_id": "",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-east-1",
+            "outcome": "dry_run",
+            "nist_controls": [],
+            "title": "Rate limit test 5",
+            "execution_ts": "2026-12-05T19:40:05.509Z"
+          }
+        ]
+      },
+      "rate-6": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "",
+            "generator_id": "live-test/rate-limit",
+            "mode": "dry_run",
+            "finding_id": "live-test/20261205T193359/rate-6",
+            "resource_type": "Other",
+            "action_document": "",
+            "account_id": "<member-a>",
+            "policy_id": "live-test-rate-limit",
+            "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:52f5bc0c-a326-3fd5-41e4-0ce8e58b132f_7b239fcd-93f0-50ae-bef1-3a9cce9630a8",
+            "resource_arn": "live-test-rate-6",
+            "severity_label": "LOW",
+            "execution_id": "",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-east-1",
+            "outcome": "dry_run",
+            "nist_controls": [],
+            "title": "Rate limit test 6",
+            "execution_ts": "2026-12-05T19:40:39.515Z"
+          }
+        ]
+      },
+      "rate-7": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "",
+            "generator_id": "live-test/rate-limit",
+            "mode": "dry_run",
+            "finding_id": "live-test/20261205T193359/rate-7",
+            "resource_type": "Other",
+            "action_document": "",
+            "account_id": "<member-a>",
+            "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:b68abb24-2f28-af39-880f-c8eed80a0d04_2a9e5bbe-c39f-a3cc-bc12-96ddbdc8a7af",
+            "policy_id": "live-test-rate-limit",
+            "resource_arn": "live-test-rate-7",
+            "severity_label": "LOW",
+            "execution_id": "",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-east-1",
+            "outcome": "dry_run",
+            "nist_controls": [],
+            "title": "Rate limit test 7",
+            "execution_ts": "2026-12-05T19:40:46.657Z"
+          }
+        ]
+      },
+      "guardduty-sample": {
+        "finding_account": "member-b",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "",
+            "generator_id": "arn:aws:guardduty:us-east-1:<member-b>:detector/26d077ddf289958fd2cffbdd91cda49c",
+            "mode": "dry_run",
+            "finding_id": "arn:aws:guardduty:us-east-1:<member-b>:detector/26d077ddf289958fd2cffbdd91cda49c/finding/a08428a29d7f469eba0d690b1a367342",
+            "resource_type": "AwsEc2Instance",
+            "account_id": "<member-b>",
+            "action_document": "",
+            "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:8b77eb69-e324-adaf-4b05-7dc5ba381aa6_942c08ba-303f-0a3f-4ac3-434dd5e274e9",
+            "policy_id": "default",
+            "resource_arn": "arn:aws:ec2:us-east-1:<member-b>:instance/i-99999999",
+            "severity_label": "LOW",
+            "execution_id": "",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-east-1",
+            "outcome": "dry_run",
+            "nist_controls": [],
+            "title": "The API GeneratedFindingAPIName was invoked using root credentials.",
+            "execution_ts": "2026-12-05T19:34:32.754Z"
+          }
+        ]
+      }
+    },
+    "resource_state_after": {
+      "hub_bucket_block_public_access": {
+        "BlockPublicAcls": true,
+        "IgnorePublicAcls": true,
+        "BlockPublicPolicy": true,
+        "RestrictPublicBuckets": true
+      },
+      "member_bucket_block_public_access": {
+        "BlockPublicAcls": true,
+        "IgnorePublicAcls": true,
+        "BlockPublicPolicy": true,
+        "RestrictPublicBuckets": true
+      },
+      "denylisted_bucket_block_public_access": {
+        "BlockPublicAcls": false,
+        "IgnorePublicAcls": false,
+        "BlockPublicPolicy": false,
+        "RestrictPublicBuckets": false
+      },
+      "security_group_rules_before": [
+        "22 from 0.0.0.0/0",
+        "5432 from 0.0.0.0/0",
+        "443 from 0.0.0.0/0",
+        "22 from 10.0.0.0/8"
+      ],
+      "security_group_rules_after": [
+        "22 from 10.0.0.0/8",
+        "443 from 0.0.0.0/0"
+      ],
+      "victim_role_inline_policies": [
+        "AWSRevokeOlderSessions"
+      ],
+      "victim_role_revoke_policy": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Deny",
+            "Action": [
+              "*"
+            ],
+            "Resource": [
+              "*"
+            ],
+            "Condition": {
+              "DateLessThan": {
+                "aws:TokenIssueTime": "2026-12-05T19:37:55Z"
+              }
+            }
+          }
+        ]
+      },
+      "circuit_breaker": "false"
+    },
+    "evidence_export": {
+      "invocation": {
+        "documents_written": [],
+        "ledger_items_processed": 0
+      },
+      "documents": {}
+    }
+  },
+  "live_test_playbooks": {
+    "run_id": "20261205T194625",
+    "accounts": {
+      "hub": "<hub>",
+      "member-a": "<member-a>",
+      "member-b": "<member-b>"
+    },
+    "findings": {
+      "compromised-credentials": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "Success",
+            "generator_id": "live-test/guardduty-shaped",
+            "mode": "auto",
+            "finding_id": "live-test/20261205T194625/compromised-credentials",
+            "resource_type": "AwsIamAccessKey",
+            "account_id": "<member-a>",
+            "action_document": "remediation-orchestrator-DisableCompromisedCredentials",
+            "policy_id": "guardduty-compromised-credentials",
+            "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:b7453da0-385d-ba3e-b40f-0f6d0c627d23_630246c5-e600-1042-45f3-b362281ecb11",
+            "resource_arn": "AWS::IAM::AccessKey:AKIALIVETESTEXAMPLE",
+            "severity_label": "HIGH",
+            "execution_id": "cdac907a-4d6e-571a-a59a-0024cad0b3ef",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-east-1",
+            "outcome": "executed",
+            "nist_controls": [
+              "AC-2",
+              "IR-4"
+            ],
+            "title": "API was invoked from a known malicious IP address",
+            "execution_ts": "2026-12-05T19:47:47.200Z"
+          }
+        ],
+        "automation": {
+          "ran_in": "member-a",
+          "document": "arn:aws:ssm:us-east-1:<hub>:document/remediation-orchestrator-DisableCompromisedCredentials",
+          "status": "Success",
+          "executed_by": "arn:aws:sts::<member-a>:assumed-role/remediation-orchestrator-member-execution-role/remediation-orchestrator",
+          "steps": {
+            "DisableAllAccessKeys": "Success",
+            "NotifyStep": "Success"
+          }
+        }
+      },
+      "stale-keys-stale": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "Success",
+            "generator_id": "security-control/IAM.3",
+            "mode": "auto",
+            "finding_id": "live-test/20261205T194625/stale-keys-stale",
+            "resource_type": "AwsIamUser",
+            "account_id": "<member-a>",
+            "action_document": "remediation-orchestrator-DeactivateStaleAccessKeys",
+            "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:a523fccd-f249-ed3c-1115-1c040fb25a77_cf4ebc7d-1028-78ef-be58-5be41d5046fa",
+            "policy_id": "stale-access-keys",
+            "resource_arn": "arn:aws:iam::<member-a>:user/live-test-stale",
+            "severity_label": "MEDIUM",
+            "execution_id": "7ac48b77-ae21-5104-92eb-77893a8987ce",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-east-1",
+            "outcome": "executed",
+            "nist_controls": [
+              "IA-5(1)",
+              "AC-2(3)"
+            ],
+            "title": "IAM users' access keys should be rotated every 90 days or less",
+            "execution_ts": "2026-12-05T19:47:53.281Z"
+          }
+        ],
+        "automation": {
+          "ran_in": "member-a",
+          "document": "arn:aws:ssm:us-east-1:<hub>:document/remediation-orchestrator-DeactivateStaleAccessKeys",
+          "status": "Success",
+          "executed_by": "arn:aws:sts::<member-a>:assumed-role/remediation-orchestrator-member-execution-role/remediation-orchestrator",
+          "steps": {
+            "DeactivateStaleKeys": "Success",
+            "NotifyStep": "Success"
+          }
+        }
+      },
+      "stale-keys-exempt": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "Success",
+            "generator_id": "security-control/IAM.3",
+            "mode": "auto",
+            "finding_id": "live-test/20261205T194625/stale-keys-exempt",
+            "resource_type": "AwsIamUser",
+            "account_id": "<member-a>",
+            "action_document": "remediation-orchestrator-DeactivateStaleAccessKeys",
+            "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:c5c72aab-be1f-f09d-ce0b-32bf902ec2ad_a5e0567d-a930-0b8a-f458-7fd063e9cd30",
+            "policy_id": "stale-access-keys",
+            "resource_arn": "arn:aws:iam::<member-a>:user/live-test-exempt",
+            "severity_label": "MEDIUM",
+            "execution_id": "84a29b1a-6e7a-5efd-ad32-4570d834b77e",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-east-1",
+            "outcome": "executed",
+            "nist_controls": [
+              "IA-5(1)",
+              "AC-2(3)"
+            ],
+            "title": "IAM users' access keys should be rotated every 90 days or less",
+            "execution_ts": "2026-12-05T19:47:46.753Z"
+          }
+        ],
+        "automation": {
+          "ran_in": "member-a",
+          "document": "arn:aws:ssm:us-east-1:<hub>:document/remediation-orchestrator-DeactivateStaleAccessKeys",
+          "status": "Success",
+          "executed_by": "arn:aws:sts::<member-a>:assumed-role/remediation-orchestrator-member-execution-role/remediation-orchestrator",
+          "steps": {
+            "DeactivateStaleKeys": "Success",
+            "NotifyStep": "Success"
+          }
+        }
+      },
+      "compromised-instance": {
+        "finding_account": "member-b",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "Success",
+            "generator_id": "live-test/guardduty-shaped",
+            "mode": "auto",
+            "finding_id": "live-test/20261205T194625/compromised-instance",
+            "resource_type": "AwsEc2Instance",
+            "account_id": "<member-b>",
+            "action_document": "remediation-orchestrator-IsolateCompromisedInstance",
+            "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:374daf38-dda7-0539-9a2c-f428b916db01_e51cbf79-e64a-9434-4575-598c11dc16d2",
+            "policy_id": "guardduty-compromised-instance",
+            "resource_arn": "arn:aws:ec2:us-east-1:<member-b>:instance/i-08987d0bd9e90ddab",
+            "severity_label": "HIGH",
+            "execution_id": "31f43c8e-309e-5a42-9b8f-f1421a94b24f",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-east-1",
+            "outcome": "executed",
+            "nist_controls": [
+              "IR-4",
+              "SC-7"
+            ],
+            "title": "The EC2 instance is querying a domain name associated with a known command and control server",
+            "execution_ts": "2026-12-05T19:47:54.212Z"
+          }
+        ],
+        "automation": {
+          "ran_in": "member-b",
+          "document": "arn:aws:ssm:us-east-1:<hub>:document/remediation-orchestrator-IsolateCompromisedInstance",
+          "status": "Success",
+          "executed_by": "arn:aws:sts::<member-b>:assumed-role/remediation-orchestrator-member-execution-role/remediation-orchestrator",
+          "steps": {
+            "IsolateInstance": "Success",
+            "CheckIfShouldStop": "Success",
+            "NotifyStep": "Success",
+            "StopInstanceStep": "Pending"
+          }
+        }
+      },
+      "approval-denied": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "arn:aws:sts::<hub>:assumed-role/OrganizationAccountAccessRole/botocore-session-1796500052",
+            "execution_status": "",
+            "generator_id": "live-test/guardduty-shaped",
+            "mode": "approval_required",
+            "finding_id": "live-test/20261205T194625/approval-denied",
+            "resource_type": "AwsIamAccessKey",
+            "account_id": "<member-a>",
+            "action_document": "remediation-orchestrator-RevokeRoleSessions",
+            "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:7e82960e-2bbb-948f-d4bb-caccd31c496a_232bf6f2-e68d-5a2c-9731-961de331cf44",
+            "policy_id": "guardduty-role-credential-exfiltration",
+            "resource_arn": "AWS::IAM::AccessKey:ASIALIVETESTEXAMPLE",
+            "severity_label": "HIGH",
+            "execution_id": "",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-east-1",
+            "outcome": "denied",
+            "nist_controls": [
+              "AC-2",
+              "IR-4",
+              "IA-5"
+            ],
+            "title": "Live test: role credentials used from outside AWS (approval-denied)",
+            "execution_ts": "2026-12-05T19:47:41.348Z"
+          }
+        ]
+      },
+      "approval-timeout": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "system (approval timed out)",
+            "execution_status": "",
+            "generator_id": "live-test/guardduty-shaped",
+            "mode": "approval_required",
+            "finding_id": "live-test/20261205T194625/approval-timeout",
+            "resource_type": "AwsIamAccessKey",
+            "account_id": "<member-a>",
+            "action_document": "remediation-orchestrator-RevokeRoleSessions",
+            "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:dfd8758a-9712-c5fe-4ede-bd3190de81f9_9691ca19-78f3-b9aa-eb1b-59d88e7cd83a",
+            "policy_id": "guardduty-role-credential-exfiltration",
+            "resource_arn": "AWS::IAM::AccessKey:ASIALIVETESTEXAMPLE",
+            "severity_label": "HIGH",
+            "execution_id": "",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-east-1",
+            "outcome": "denied",
+            "nist_controls": [
+              "AC-2",
+              "IR-4",
+              "IA-5"
+            ],
+            "title": "Live test: role credentials used from outside AWS (approval-timeout)",
+            "execution_ts": "2026-12-05T19:57:45.283Z"
+          }
+        ]
+      }
+    },
+    "resource_state_after": {
+      "users": {
+        "compromised": {
+          "access_keys": [
+            "Inactive"
+          ],
+          "tags": [
+            "CompromisedCredentials",
+            "RemediationFindingId"
+          ]
+        },
+        "stale": {
+          "access_keys": [
+            "Inactive"
+          ],
+          "tags": []
+        },
+        "exempt": {
+          "access_keys": [
+            "Active"
+          ],
+          "tags": [
+            "break-glass"
+          ]
+        }
+      },
+      "victim_role_inline_policies": [],
+      "instance": {
+        "state": "running",
+        "tags": [
+          "IsolatedForIR",
+          "IsolationFindingId",
+          "Name"
+        ],
+        "security_groups_before": [
+          "default"
+        ],
+        "security_groups_after": [
+          {
+            "tags": {
+              "Purpose": "incident-response-isolation"
+            },
+            "ingress_rules": 0,
+            "egress_rules": 0
+          }
+        ],
+        "snapshots": [
+          {
+            "state": "completed",
+            "volume_gb": 8
+          }
+        ]
+      },
+      "deny_link_response": {
+        "status": 200,
+        "body": "Decision delivered: deny."
+      }
+    }
+  }
+}

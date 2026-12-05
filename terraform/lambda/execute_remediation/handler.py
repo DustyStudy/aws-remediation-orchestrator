@@ -35,6 +35,10 @@ _ssm = boto3.client("ssm")
 _sts = boto3.client("sts")
 
 MEMBER_EXECUTION_ROLE_NAME = os.environ.get("MEMBER_EXECUTION_ROLE_NAME", "")
+# This deployment's own S3 document, the one that declares AccountId.
+OWNED_S3_DOCUMENT_NAME = os.environ.get(
+    "OWNED_S3_DOCUMENT_NAME", "remediation-orchestrator-S3PublicAccessRemediation"
+)
 
 POLL_TIMEOUT_SECONDS = int(os.environ.get("POLL_TIMEOUT_SECONDS", "90"))
 POLL_INTERVAL_SECONDS = float(os.environ.get("POLL_INTERVAL_SECONDS", "3"))
@@ -100,9 +104,10 @@ def _document_parameters(finding: dict[str, Any], document_name: str) -> dict[st
         "ResourceArn": [finding["resource_arn"]],
         "FindingId": [finding["finding_id"]],
     }
-    # Only this deployment's own document (named, not an ARN) declares
-    # AccountId; an external one by ARN may not, and SSM rejects undeclared ones.
-    if document_name.endswith("S3PublicAccessRemediation") and not document_name.startswith("arn:"):
+    # Only this deployment's own document declares AccountId, whether the
+    # policy names it or its ARN; another document with the same suffix may
+    # not, and SSM rejects undeclared parameters.
+    if document_name.rsplit(":document/", 1)[-1] == OWNED_S3_DOCUMENT_NAME:
         # ExpectedBucketOwner: a same-named bucket in another account is never touched.
         return {**base, "AccountId": [finding["account_id"]]}
     if document_name.endswith("DisableCompromisedCredentials"):

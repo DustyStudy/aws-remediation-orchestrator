@@ -369,3 +369,17 @@ def test_a_bare_bucket_name_is_checked_as_a_bucket_arn(handler):
 
     handler._tagging.get_resources.assert_called_once_with(ResourceARNList=["arn:aws:s3:::my-bucket"])
     assert result["guardrail_result"]["reason"] == "resource_tagged_do_not_remediate"
+
+
+def test_a_bare_name_routed_to_the_s3_playbook_is_checked_as_a_bucket_arn(handler):
+    # Wiz imports resources as type "Other".
+    handler._tagging.get_resources.return_value = {
+        "ResourceTagMappingList": [{"Tags": [{"Key": "do-not-remediate", "Value": "true"}]}]
+    }
+    bucket = finding("111111111111", resource_arn="my-bucket", resource_type="Other")
+    policy = {**POLICY, "action_document": "remediation-orchestrator-S3PublicAccessRemediation"}
+
+    result = handler.handler({"finding": bucket, "policy": policy}, Context())
+
+    handler._tagging.get_resources.assert_called_once_with(ResourceARNList=["arn:aws:s3:::my-bucket"])
+    assert result["guardrail_result"]["reason"] == "resource_tagged_do_not_remediate"

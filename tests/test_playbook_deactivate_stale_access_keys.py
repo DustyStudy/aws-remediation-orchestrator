@@ -111,6 +111,8 @@ def test_unreadable_tags_fail_instead_of_guessing(load_module, monkeypatch):
         "arn:aws:iam:us-east-1:123456789012:user/alice",
         "arn:aws:sts::123456789012:assumed-role/x:user/alice",
         "arn:aws:iam::123456789012:group/team:user/alice",
+        # No partition.
+        "arn::iam::123456789012:user/alice",
     ],
 )
 def test_a_user_outside_this_account_is_refused(load_module, monkeypatch, arn):

@@ -2,13 +2,17 @@
 
 > Runs 1 to 3 predate the IAM-authenticated POST approval flow and batch Map
 > processing; the email clicks they describe refer to that older version.
-> Runs 4 to 8 cover the current flow. Use [OPERATIONS.md](OPERATIONS.md) for
+> Runs 4 to 9 cover the current flow. Use [OPERATIONS.md](OPERATIONS.md) for
 > submissions and upgrades.
 
-Eight live runs against real AWS accounts, each checked against AWS's own
+Nine live runs against real AWS accounts, each checked against AWS's own
 records (Step Functions history, DynamoDB, SSM Automation, CloudTrail)
 rather than only the tool's output. Account IDs are masked.
 
+- [Run 9 (2026-12-05)](#run-9-2026-12-05-the-220-release-candidate):
+  the 2.2.0 candidate. IAM-signed approve, deny and timeout, the bucket
+  owner check, dry-run findings left out of the rate limit, and evidence
+  under `periods/`, across a hub and two members.
 - [Run 8 (2026-11-24)](#run-8-2026-11-24-the-overall-execution-time-limit):
   the 2.1.0 release. An execution still waiting for approval at its time
   limit was stopped as `TIMED_OUT` without remediating, and the
@@ -43,6 +47,61 @@ rather than only the tool's output. Account IDs are masked.
 - [Run 1 (2026-09-22)](#run-1-2026-09-22-single-account-pipeline-and-approval):
   one account. The finding pipeline, the policy fallback and the
   approval gate with a real email click.
+
+## Run 9 (2026-12-05): the 2.2.0 release candidate
+
+The same `examples/org-mode` hub and two member accounts, in `us-east-1`, at
+`788a88c`, the untagged 2.2.0 candidate on `main` (148 resources). The
+management account hosted only the StackSet that creates the test users.
+Everything was destroyed afterwards. All evidence is in
+[`proof/run-9.json`](proof/run-9.json).
+
+### What was tested
+
+| | |
+|---|---|
+| **Variables** | The example seed (`approval_timeout_seconds = 600`, `stale_key_max_age_days = -1`) |
+| **Scripts** | `live_test.py` (setup, auto, approval, breaker, collect, cleanup), then `live_test_playbooks.py` with `--management` |
+| **Approver** | The hub profile, submitting with `scripts/decide.py` |
+| **Evidence export** | Run once by hand with `LOOKBACK_HOURS` set to 1 on the sandbox function only, so the last ended UTC hour could be exported without waiting a day |
+
+### Claims and evidence
+
+| # | Claim | Result | Evidence |
+|---|---|---|---|
+| 1 | Auto policies remediate in the hub and a member, and the denylist blocks | **Proven** | S3 in the hub and member-a, open SSH in member-b: `executed`. The tagged bucket: `blocked`, `resource_tagged_do_not_remediate` |
+| 2 | A real GuardDuty sample finding falls to the dry-run default | **Proven** | `default`, `dry_run` |
+| 3 | The S3 playbook passes the bucket owner (2.2.0) | **Proven** | The member-a automation ran with `AccountId` = member-a; all three steps `Success` |
+| 4 | Opening a signed link only displays the request | **Proven** | The browser page said no decision had been submitted |
+| 5 | An IAM-signed approval runs the playbook, and the ledger records who decided | **Proven** | `decide.py`: "Decision delivered."; ledger `executed`, `decided_by` the hub role session; `RevokeRoleSessions` `Success`; the role carries `AWSRevokeOlderSessions` |
+| 6 | A denied request runs nothing | **Proven** | Ledger `denied`, `decided_by` the hub role session; no automation ran for it |
+| 7 | An unanswered request times out as a denial | **Proven** | Ledger `denied`, `decided_by` `system (approval timed out)` |
+| 8 | The credential, stale-key and isolation playbooks work | **Proven** | `DisableCompromisedCredentials`, `DeactivateStaleAccessKeys` (twice), `IsolateCompromisedInstance`: `executed`, automation `Success` |
+| 9 | Dry-run findings don't spend the rate limit or trip the breaker (2.2.0) | **Proven** | Seven findings on a dry-run policy limited to 2 an hour: all `dry_run`; the pause parameter was never created |
+| 10 | Evidence is exported under `periods/` (2.2.0) | **Proven** | Three documents under `periods/2026-12-05T19Z/`, one per account, counts matching the ledger (21 items) |
+
+### What running it for real found
+
+- **Both test scripts create `live-test-victim-role`.** `live_test_playbooks.py
+  setup` fails if `live_test.py cleanup` has not run first. Run the scripts
+  one after the other, each through its own cleanup.
+- **`live_test.py breaker` predates 2.2.0.** Its findings fall to a dry-run
+  policy, which 2.2.0 no longer counts, so it now shows claim 9 and no
+  longer trips the breaker.
+- The first `terraform destroy` stopped when the `hashicorp/random` plugin
+  did not respond; a second run destroyed everything.
+
+### What this run does not prove
+
+The do-not-remediate tag on an IAM principal, the `region_not_served` and
+`account_not_onboarded` blocks, and the approval delivery recovery
+(`live_test_approval.py`) were not run; unit tests cover them. The fixes
+made after this run (F32-F34 in `RELEASE_CHECKLIST.md`) were not deployed.
+
+### What it left behind
+
+The customer managed keys are pending deletion. No other resource with the
+run's names is left in the four accounts.
 
 ## Run 8 (2026-11-24): the overall execution time limit
 

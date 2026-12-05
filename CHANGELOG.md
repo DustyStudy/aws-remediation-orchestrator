@@ -16,6 +16,13 @@ Terraform; point evidence consumers at the new `periods/` prefix. See
 `docs/OPERATIONS.md` "Upgrade to 2.2.0".
 
 ### Security
+- A bare resource name on a finding routed to the S3 playbook is checked
+  for `do-not-remediate` as a bucket, whatever its resource type. Wiz
+  findings (type `Other`) skipped the check.
+- The S3 playbook gets `AccountId` (`ExpectedBucketOwner`) whenever the
+  policy names this deployment's own S3 document, by name or by ARN, and
+  never for another document that only shares its suffix.
+- The stale-key playbook refuses an ARN with an empty partition.
 - Policy matching and the severity floor read the provider-owned
   `FindingProviderFields.Types` and `Severity.Label`. Before, anyone with
   `securityhub:BatchUpdateFindings` could retype or re-rate a genuine AWS

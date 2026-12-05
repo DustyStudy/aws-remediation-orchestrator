@@ -203,3 +203,24 @@ def test_an_external_document_with_the_same_suffix_gets_no_account_id(handler):
 
     assert "AccountId" not in params
 
+
+
+def test_the_owned_s3_document_named_by_arn_gets_the_bucket_owner_account(handler):
+    owned = "arn:aws:ssm:us-east-1:111111111111:document/remediation-orchestrator-S3PublicAccessRemediation"
+
+    params = handler._document_parameters(FINDING, owned)
+
+    assert params["AccountId"] == ["123456789012"]
+
+
+def test_an_external_document_named_bare_with_the_same_suffix_gets_no_account_id(handler):
+    params = handler._document_parameters(FINDING, "other-S3PublicAccessRemediation")
+
+    assert "AccountId" not in params
+
+
+def test_the_owned_s3_document_name_comes_from_the_environment(load_module):
+    handler = load_module(HANDLER, OWNED_S3_DOCUMENT_NAME="acme-S3PublicAccessRemediation")
+
+    assert handler._document_parameters(FINDING, "acme-S3PublicAccessRemediation")["AccountId"] == ["123456789012"]
+    assert "AccountId" not in handler._document_parameters(FINDING, "remediation-orchestrator-S3PublicAccessRemediation")
