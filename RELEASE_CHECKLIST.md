@@ -2,7 +2,7 @@
 
 Release branch: `release/2.2.0` (PR #64, merged to `main` as `96567cc` on 2026-12-05), cut from `main` at `227f1b1`
 (v2.1.1 plus #61, #62). Release candidate commit: see "Final verification".
-Updated 2026-12-01. The 2.0.0 checklist this file replaces is in git history at `c0af45f`.
+Updated 2026-12-05 (test results dated 2026-12-01). The 2.0.0 checklist this file replaces is in git history at `c0af45f`.
 
 There is no roadmap, milestone or open issue. Scope: every change since v2.1.1,
 the open Dependabot updates, and the bugs and vulnerabilities found by the
@@ -28,7 +28,7 @@ Status: `PASS`, `FAIL`, `OPEN` (not yet run), `BLOCKED` (needs owner action).
 | R10 | CHANGELOG 2.2.0 entry covers every change since v2.1.1 | Present | PASS | `CHANGELOG.md` `[2.2.0]` with upgrade notes |
 | R11 | Every confirmed bug fix has a regression test that fails before and passes after | Recorded per fix | PASS | Each fix batch reverted its code and ran the new tests (22, 16, and per-item failures recorded in the branch reports); F31 and S3 document step checked by mutation |
 | R12 | Independent review of the integrated diff | No unresolved findings | OPEN | Codex review + Opus regression review done and fixed; Codex confirm pass on the fixes running |
-| R13 | Full suite from a fresh install on the exact release commit | All pass, commit recorded | PASS | `d5608ff` (see Final verification). Later commits (`3f3aeb0`, `6bcb613`) only add a Checkov skip comment and this file; CI on `96567cc` green (R3) |
+| R13 | Full suite from a fresh install on the exact release commit | All pass, commit recorded | OPEN | Last run on `d5608ff` (see Final verification). Later commits only add a Checkov skip comment and docs, but the suite has not run from a fresh install on the commit to be tagged; rerun there before tagging |
 | R14 | Live smoke test in a real AWS account: quickstart sample finding (dry_run), an approval approved and denied, and the 2.2.0 paths (approval verification, principal tag, region/account scope, S3 `ExpectedBucketOwner`, evidence `periods/` key) | Executions SUCCEEDED with the expected ledger outcomes | BLOCKED | Needs owner approval: deploys AWS resources and incurs cost. Unit and `terraform test` checks mock AWS |
 
 ## Findings
