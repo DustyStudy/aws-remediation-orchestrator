@@ -54,7 +54,7 @@ SUCCESS_STATUSES = {"Success", "CompletedWithSuccess"}
 def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
     finding = event["finding"]
     matched_policy = event["policy"]
-    document_name = matched_policy["action_document"]
+    document_name = _owned_s3_by_name(matched_policy["action_document"], context.invoked_function_arn)
 
     parameters = _document_parameters(finding, document_name)
 
@@ -104,10 +104,9 @@ def _document_parameters(finding: dict[str, Any], document_name: str) -> dict[st
         "ResourceArn": [finding["resource_arn"]],
         "FindingId": [finding["finding_id"]],
     }
-    # Only this deployment's own document declares AccountId, whether the
-    # policy names it or its ARN; another document with the same suffix may
-    # not, and SSM rejects undeclared parameters.
-    if document_name.rsplit(":document/", 1)[-1] == OWNED_S3_DOCUMENT_NAME:
+    # Only this deployment's own document declares AccountId; another one with
+    # the same suffix may not, and SSM rejects undeclared parameters.
+    if document_name == OWNED_S3_DOCUMENT_NAME:
         # ExpectedBucketOwner: a same-named bucket in another account is never touched.
         return {**base, "AccountId": [finding["account_id"]]}
     if document_name.endswith("DisableCompromisedCredentials"):
@@ -123,6 +122,15 @@ def _document_parameters(finding: dict[str, Any], document_name: str) -> dict[st
             "RoleName": [finding.get("principal_role_name") or "unspecified"],
         }
     return base
+
+
+def _owned_s3_by_name(document_name: str, function_arn: str) -> str:
+    """A policy may name this deployment's S3 document by its ARN. Use the
+    name, so it gets AccountId and, in org mode, the member account's role.
+    A same-named document in another account or region stays external."""
+    _, partition, _, region, own_account = function_arn.split(":")[:5]
+    own_arn = f"arn:{partition}:ssm:{region}:{own_account}:document/{OWNED_S3_DOCUMENT_NAME}"
+    return OWNED_S3_DOCUMENT_NAME if document_name == own_arn else document_name
 
 
 def _for_member_account(

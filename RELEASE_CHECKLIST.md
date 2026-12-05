@@ -28,8 +28,8 @@ Status: `PASS`, `FAIL`, `OPEN` (not yet run), `BLOCKED` (needs owner action).
 | R10 | CHANGELOG 2.2.0 entry covers every change since v2.1.1 | Present | PASS | `CHANGELOG.md` `[2.2.0]` with upgrade notes |
 | R11 | Every confirmed bug fix has a regression test that fails before and passes after | Recorded per fix | PASS | Each fix batch reverted its code and ran the new tests (22, 16, and per-item failures recorded in the branch reports); F31 and S3 document step checked by mutation |
 | R12 | Independent review of the integrated diff | No unresolved findings | OPEN | Codex review + Opus regression review done and fixed. Codex confirm pass (2026-12-05, on `788a88c`): F21-F23, F25, F26, F29-F31 resolved; F24, F28 incomplete and F27 a new defect, fixed as F32-F34. Review of those fixes pending |
-| R13 | Full suite from a fresh install on the exact release commit | All pass, commit recorded | OPEN | Last run on `d5608ff` (see Final verification). Later commits only add a Checkov skip comment and docs, but the suite has not run from a fresh install on the commit to be tagged; rerun there before tagging |
-| R14 | Live smoke test in a real AWS account: quickstart sample finding (dry_run), an approval approved and denied, and the 2.2.0 paths (approval verification, principal tag, region/account scope, S3 `ExpectedBucketOwner`, evidence `periods/` key) | Executions SUCCEEDED with the expected ledger outcomes | PASS | Run 9 in `docs/PROOF.md` on `788a88c`, owner-approved: dry-run sample, approved, denied and timed-out requests, S3 `AccountId`, dry-run findings left out of the rate limit, `periods/` export. Not run live: principal tag, region/account scope, and F32-F34 |
+| R13 | Full suite from a fresh install on the exact release commit | All pass, commit recorded | OPEN | Passed on `788a88c` (2026-12-05, fresh clone and hash-pinned install: 278 passed, 21 `terraform test` runs). F32-F34 change code after that, so rerun on the merge commit before tagging |
+| R14 | Live smoke test in a real AWS account: quickstart sample finding (dry_run), an approval approved and denied, and the 2.2.0 paths (approval verification, principal tag, region/account scope, S3 `ExpectedBucketOwner`, evidence `periods/` key) | Executions SUCCEEDED with the expected ledger outcomes | OPEN | Mostly run: run 9 in `docs/PROOF.md` on `788a88c`, owner-approved: dry-run sample, approved, denied and timed-out requests, S3 `AccountId`, dry-run findings left out of the rate limit, `periods/` export. Not run live: principal tag, region/account scope, and F32-F34. Run them, or the owner accepts these as unit-tested only |
 
 ## Findings
 
@@ -133,4 +133,4 @@ All of these mock AWS (boto3 clients are stubs; `terraform test` uses mock provi
 
 ## AWS resources
 
-None created for this release. No AWS API calls were made.
+Run 9 (2026-12-05) deployed 148 resources in a sandbox hub and two member accounts, plus a test-user StackSet in the management account, and destroyed them the same day. A read-back found nothing left except customer managed keys pending deletion. See `docs/PROOF.md` run 9.

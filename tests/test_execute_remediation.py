@@ -205,12 +205,54 @@ def test_an_external_document_with_the_same_suffix_gets_no_account_id(handler):
 
 
 
+OWNED_ARN = "arn:aws:ssm:us-east-1:111111111111:document/remediation-orchestrator-S3PublicAccessRemediation"
+
+
 def test_the_owned_s3_document_named_by_arn_gets_the_bucket_owner_account(handler):
-    owned = "arn:aws:ssm:us-east-1:111111111111:document/remediation-orchestrator-S3PublicAccessRemediation"
+    handler._ssm = make_ssm()
 
-    params = handler._document_parameters(FINDING, owned)
+    handler.handler({"finding": {**FINDING, "account_id": "111111111111"}, "policy": {"action_document": OWNED_ARN}},
+                    Context())
 
-    assert params["AccountId"] == ["123456789012"]
+    started = handler._ssm.start_automation_execution.call_args.kwargs
+    assert started["DocumentName"] == "remediation-orchestrator-S3PublicAccessRemediation"
+    assert started["Parameters"]["AccountId"] == ["111111111111"]
+
+
+def test_a_same_named_document_in_another_account_gets_no_account_id(handler):
+    handler._ssm = make_ssm()
+    other = OWNED_ARN.replace("111111111111", "999999999999")
+
+    handler.handler({"finding": {**FINDING, "account_id": "111111111111"}, "policy": {"action_document": other}},
+                    Context())
+
+    started = handler._ssm.start_automation_execution.call_args.kwargs
+    assert started["DocumentName"] == other
+    assert "AccountId" not in started["Parameters"]
+
+
+def test_the_owned_s3_document_by_arn_runs_with_the_member_role_in_org_mode(load_module, monkeypatch):
+    handler = load_module(HANDLER, MEMBER_EXECUTION_ROLE_NAME=MEMBER_ROLE)
+    handler._ssm = make_ssm()
+    handler._ssm.describe_document.return_value = {"Document": {"Parameters": [{
+        "Name": "AutomationAssumeRole",
+        "DefaultValue": "arn:aws:iam::111111111111:role/remediation-orchestrator-s3-automation-role",
+    }]}}
+    handler._sts = MagicMock()
+    handler._sts.assume_role.return_value = {
+        "Credentials": {"AccessKeyId": "ASIA", "SecretAccessKey": "s", "SessionToken": "t"}
+    }
+    member_ssm = make_ssm()
+    monkeypatch.setattr(handler.boto3, "client", MagicMock(return_value=member_ssm))
+
+    handler.handler({"finding": MEMBER_FINDING, "policy": {"action_document": OWNED_ARN}}, Context())
+
+    started = member_ssm.start_automation_execution.call_args.kwargs
+    assert started["DocumentName"] == OWNED_ARN
+    assert started["Parameters"]["AccountId"] == ["222222222222"]
+    assert started["Parameters"]["AutomationAssumeRole"] == [
+        "arn:aws:iam::222222222222:role/remediation-orchestrator-s3-automation-role"
+    ]
 
 
 def test_an_external_document_named_bare_with_the_same_suffix_gets_no_account_id(handler):

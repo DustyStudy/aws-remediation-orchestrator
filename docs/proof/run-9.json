@@ -27,7 +27,7 @@
     "automation": "remediation-orchestrator-S3PublicAccessRemediation in member-a: Success; steps ExtractBucketName, PutPublicAccessBlock, NotifyStep all Success",
     "parameters.AccountId": "<member-a>"
   },
-  "rate_limit_and_breaker": "7 findings on the dry_run live-test-rate-limit policy (limit 2/hour): all dry_run, /remediation-orchestrator/paused never created. 2.2.0 counts only auto and approval_required findings",
+  "rate_limit_and_breaker": "7 findings on the dry_run live-test-rate-limit policy (limit 2/hour): all dry_run, /remediation-orchestrator/paused stayed false. 2.2.0 counts only auto and approval_required findings",
   "evidence_export_periods": {
     "change_for_the_run": "LOOKBACK_HOURS set to 1 on the sandbox export Lambda only, so the last ended UTC hour could be exported without waiting a day",
     "documents_written": [

@@ -170,7 +170,7 @@ plus `terraform fmt`/`validate`/`test`/`tflint`/Checkov, on every push and PR.
 `security-scan.yml` (Gitleaks, Trivy, zizmor) and `codeql.yml` run alongside.
 
 **Latest results (2.2.0 release, 2026-12-05):** compileall, ruff, pytest
-(283 passed), `terraform fmt`, `validate` and `test` (21 runs passed) all
+(285 passed), `terraform fmt`, `validate` and `test` (21 runs passed) all
 pass. These mock AWS. Live run 9 deployed the 2.2.0 candidate `788a88c`;
 the three review fixes made after it (F32-F34) have not run live.
 [`RELEASE_CHECKLIST.md`](RELEASE_CHECKLIST.md) has the evidence and the

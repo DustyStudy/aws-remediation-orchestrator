@@ -77,7 +77,7 @@ Everything was destroyed afterwards. All evidence is in
 | 6 | A denied request runs nothing | **Proven** | Ledger `denied`, `decided_by` the hub role session; no automation ran for it |
 | 7 | An unanswered request times out as a denial | **Proven** | Ledger `denied`, `decided_by` `system (approval timed out)` |
 | 8 | The credential, stale-key and isolation playbooks work | **Proven** | `DisableCompromisedCredentials`, `DeactivateStaleAccessKeys` (twice), `IsolateCompromisedInstance`: `executed`, automation `Success` |
-| 9 | Dry-run findings don't spend the rate limit or trip the breaker (2.2.0) | **Proven** | Seven findings on a dry-run policy limited to 2 an hour: all `dry_run`; the pause parameter was never created |
+| 9 | Dry-run findings don't spend the rate limit or trip the breaker (2.2.0) | **Proven** | Seven findings on a dry-run policy limited to 2 an hour: all `dry_run`; the pause parameter stayed `false` |
 | 10 | Evidence is exported under `periods/` (2.2.0) | **Proven** | Three documents under `periods/2026-12-05T19Z/`, one per account, counts matching the ledger (21 items) |
 
 ### What running it for real found
