@@ -2,7 +2,7 @@
 
 Release branch: `release/2.2.0` (PR #64, merged to `main` as `96567cc` on 2026-12-05), cut from `main` at `227f1b1`
 (v2.1.1 plus #61, #62). Release candidate commit: see "Final verification".
-Updated 2026-12-05 (test results dated 2026-12-01). The 2.0.0 checklist this file replaces is in git history at `c0af45f`.
+Updated 2026-12-05. **Released:** tag `v2.2.0` on `a909822` (PR #68's merge), 2026-12-05. The 2.0.0 checklist this file replaces is in git history at `c0af45f`.
 
 There is no roadmap, milestone or open issue. Scope: every change since v2.1.1,
 the open Dependabot updates, and the bugs and vulnerabilities found by the
@@ -27,9 +27,9 @@ Status: `PASS`, `FAIL`, `OPEN` (not yet run), `BLOCKED` (needs owner action).
 | R9 | Docs match the code | No stale statements | PASS | Docs review items fixed; README, OPERATIONS, ORG_MODE, EVIDENCE_SCHEMA, POLICY_REGISTRY, ARCHITECTURE, SECURITY updated |
 | R10 | CHANGELOG 2.2.0 entry covers every change since v2.1.1 | Present | PASS | `CHANGELOG.md` `[2.2.0]` with upgrade notes |
 | R11 | Every confirmed bug fix has a regression test that fails before and passes after | Recorded per fix | PASS | Each fix batch reverted its code and ran the new tests (22, 16, and per-item failures recorded in the branch reports); F31 and S3 document step checked by mutation |
-| R12 | Independent review of the integrated diff | No unresolved findings | OPEN | Codex review + Opus regression review done and fixed. Codex confirm pass (2026-12-05, on `788a88c`): F21-F23, F25, F26, F29-F31 resolved; F24, F28 incomplete and F27 a new defect, fixed as F32-F34. Review of those fixes pending |
-| R13 | Full suite from a fresh install on the exact release commit | All pass, commit recorded | OPEN | Passed on `788a88c` (2026-12-05, fresh clone and hash-pinned install: 278 passed, 21 `terraform test` runs). F32-F34 change code after that, so rerun on the merge commit before tagging |
-| R14 | Live smoke test in a real AWS account: quickstart sample finding (dry_run), an approval approved and denied, and the 2.2.0 paths (approval verification, principal tag, region/account scope, S3 `ExpectedBucketOwner`, evidence `periods/` key) | Executions SUCCEEDED with the expected ledger outcomes | OPEN | Mostly run: run 9 in `docs/PROOF.md` on `788a88c`, owner-approved: dry-run sample, approved, denied and timed-out requests, S3 `AccountId`, dry-run findings left out of the rate limit, `periods/` export. Not run live: principal tag, region/account scope, and F32-F34. Run them, or the owner accepts these as unit-tested only |
+| R12 | Independent review of the integrated diff | No unresolved findings | PASS | Codex review + Opus regression review done and fixed. Codex confirm pass on `788a88c` found F32-F34; its confirm pass on PR #68 found two more F33 cases and checklist overclaims, fixed in `048dedb` with regression tests. Those last fixes were not re-reviewed by Codex (one confirm pass per change) |
+| R13 | Full suite from a fresh install on the exact release commit | All pass, commit recorded | PASS | `a909822` (the tagged commit), 2026-12-05: fresh clone, `uv venv`, `--require-hashes` install, Windows, Python 3.12.10, Terraform 1.16.6. compileall OK, ruff clean, pytest 285 passed, `terraform fmt` OK, `validate` valid, `terraform test` 21 passed, org-mode `validate` valid |
+| R14 | Live smoke test in a real AWS account: quickstart sample finding (dry_run), an approval approved and denied, and the 2.2.0 paths (approval verification, principal tag, region/account scope, S3 `ExpectedBucketOwner`, evidence `periods/` key) | Executions SUCCEEDED with the expected ledger outcomes | PASS (gaps accepted) | Run 9 in `docs/PROOF.md` on `788a88c`, owner-approved: dry-run sample, approved, denied and timed-out requests, S3 `AccountId`, dry-run findings left out of the rate limit, `periods/` export. Not run live: principal tag, region/account scope, and F32-F34. The owner accepted these as covered by unit tests only (2026-12-05) |
 
 ## Findings
 
