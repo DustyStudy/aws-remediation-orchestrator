@@ -23,7 +23,7 @@ import time
 from typing import Any
 
 import boto3
-from remediation_common import approvals
+from remediation_common import approvals, notify
 
 _dynamodb = boto3.resource("dynamodb")
 _sns = boto3.client("sns")
@@ -60,6 +60,8 @@ def handler(event: dict[str, Any], _context: Any) -> None:
         finding_id=finding["finding_id"],
         policy_id=matched_policy["match_id"],
         now=time.time(),
+        # Absent for executions started before the upgrade.
+        **({"workflow_execution_arn": event["workflow_execution_arn"]} if event.get("workflow_execution_arn") else {}),
     )
     _dynamodb.Table(PENDING_APPROVALS_TABLE_NAME).put_item(Item=item)
 
@@ -70,7 +72,7 @@ def handler(event: dict[str, Any], _context: Any) -> None:
 
     _sns.publish(
         TopicArn=NOTIFICATION_TOPIC_ARN,
-        Subject=f"[approval required] {finding['title']}"[:100],
+        Subject=notify.subject(f"[approval required] {finding['title']}"),
         Message=(
             f"A remediation needs approval before it runs.\n\n"
             f"Finding: {finding['title']}\n"

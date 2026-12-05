@@ -77,11 +77,11 @@ to a playbook owned by another deployment via
 | Piece | What it does |
 |---|---|
 | **Policy registry** (DynamoDB) | Matches a finding's ASFF type, generator or CVE (and optionally its resource type and the product that raised it) against rules that set mode, target playbook, NIST 800-53 mapping, and rate limit. See [`docs/POLICY_REGISTRY.md`](docs/POLICY_REGISTRY.md). |
-| **Guardrails** | Org-wide circuit breaker (one SSM parameter), per-policy hourly rate limit with auto-trip on a detector storm, and a generic `do-not-remediate` resource tag denylist (Resource Groups Tagging API - works across resource types with no per-service code). |
-| **Approval flow** | `approval_required` policies pause the state machine (`waitForTaskToken`) and email signed review links; decisions require an IAM-authenticated POST; a timeout with no response is treated as a deny. |
+| **Guardrails** | Org-wide circuit breaker (one SSM parameter), per-policy hourly rate limit on acting (`auto`, `approval_required`) policies with auto-trip on a detector storm, and a `do-not-remediate` tag denylist: resources through the Resource Groups Tagging API, IAM users and roles through IAM's own tags. A deployment acts only on findings from its own region and from its own or onboarded member accounts. |
+| **Approval flow** | `approval_required` policies pause the state machine (`waitForTaskToken`) and email signed review links; decisions require an IAM-authenticated POST; a timeout with no response is treated as a deny. Before a playbook runs, the approval is checked against the decision the callback recorded for this execution, and the guardrails are checked again. |
 | **Remediation execution** | Starts the policy's SSM Automation document and polls it to completion. |
 | **Audit ledger** (DynamoDB) | One record per execution outcome - skipped, blocked, denied, dry-run, executed, failed, or timed out - with the guardrail result and NIST control mapping that produced it. |
-| **Evidence export** (S3, scheduled) | Rolls the ledger up into [`grc-evidence-automation`](https://github.com/DustyStudy/grc-evidence-automation)-shaped JSON documents. See [`docs/EVIDENCE_SCHEMA.md`](docs/EVIDENCE_SCHEMA.md). |
+| **Evidence export** (S3, scheduled) | Rolls the ledger up into [`grc-evidence-automation`](https://github.com/DustyStudy/grc-evidence-automation)-shaped JSON documents, one per fixed UTC period, under `remediation-orchestrator/periods/<period start>/` (since 2.2.0). See [`docs/EVIDENCE_SCHEMA.md`](docs/EVIDENCE_SCHEMA.md). |
 | **Six owned playbooks** | See [Playbooks](#playbooks). |
 | **Org mode (optional)** | `org_member_account_ids` turns one deployment in the Security Hub delegated administrator account into the orchestrator for the organization: a playbook runs in the member account that owns the resource, through roles created there by [`terraform/modules/playbook-roles`](terraform/modules/playbook-roles). See [`docs/ORG_MODE.md`](docs/ORG_MODE.md). |
 | **Wiz intake (optional)** | `enable_wiz_finding_bridge = true` deploys a webhook endpoint that imports Wiz findings into Security Hub, so they enter the same pipeline. See [`terraform/modules/wiz-finding-bridge`](terraform/modules/wiz-finding-bridge/README.md). |
@@ -154,19 +154,29 @@ aws ssm put-parameter --overwrite --value true \
 ```
 
 Tear down with `terraform destroy`. Set `evidence_bucket_force_destroy = true`
-first, or empty the evidence bucket. [`docs/PROOF.md`](docs/PROOF.md#4-reproduce-it)
-walks through the approval path as well.
+first, or empty the evidence bucket. [`docs/OPERATIONS.md`](docs/OPERATIONS.md)
+walks through approving or denying a request with `scripts/decide.py`.
 
 ## Testing
 
 ```bash
-pip install -r requirements-dev.txt
+pip install --require-hashes -r requirements-dev.txt   # Python 3.12
 pytest tests/ -q          # remediation_common, playbook scripts, Wiz bridge
 ruff check terraform tests scripts
 ```
 
-CI (`.github/workflows/lint-and-scan.yml`) runs pytest/ruff, plus
-`terraform fmt`/`validate`/`tflint`/Checkov, on every push and PR.
+CI (`.github/workflows/lint-and-scan.yml`) runs compileall, pytest and ruff,
+plus `terraform fmt`/`validate`/`test`/`tflint`/Checkov, on every push and PR.
+`security-scan.yml` (Gitleaks, Trivy, zizmor) and `codeql.yml` run alongside.
+
+**Latest results (2.2.0 release candidate, 2026-12-01):** from a fresh clone
+and a fresh hash-pinned install, compileall, ruff, pytest (278 passed),
+`terraform fmt`, `validate` and `test` (21 runs passed) all pass. These
+mock AWS. The 2.2.0 changes to guardrails, approval verification, evidence
+export and the S3 playbook have **not** yet run in a live AWS account; the
+live runs below cover 2.1.1 and earlier.
+[`RELEASE_CHECKLIST.md`](RELEASE_CHECKLIST.md) has the evidence and the
+checks still open.
 
 ## What the live runs check
 
@@ -219,7 +229,7 @@ aws-remediation-orchestrator/
 │   │   ├── common/python/remediation_common/  # shared logic, packaged as a Lambda layer
 │   │   ├── normalize_finding/  lookup_policy/  check_guardrails/
 │   │   ├── request_approval/   approval_callback/  execute_remediation/
-│   │   └── record_ledger/      export_evidence/
+│   │   └── record_ledger/      record_timeout/  export_evidence/
 │   ├── ssm-documents*.tf        # the six playbooks this repo owns
 │   ├── ssm-documents/scripts/   # their inline aws:executeScript steps
 │   ├── modules/playbook-roles/  # the playbooks' IAM roles; also applied in member accounts (org mode)
@@ -231,6 +241,7 @@ aws-remediation-orchestrator/
 │   ├── kms-data.tf / lambda-common.tf / secrets.tf / s3.tf / ssm-parameter.tf
 │   └── terraform.tfvars.example
 ├── examples/org-mode/           # hub and two member accounts, with a live test script
+├── scripts/decide.py            # approver CLI: IAM-signed approve/deny
 ├── tests/                       # pytest unit tests
 └── docs/
     ├── ARCHITECTURE.md
@@ -239,7 +250,8 @@ aws-remediation-orchestrator/
     ├── ORG_MODE.md
     ├── POLICY_REGISTRY.md
     ├── EVIDENCE_SCHEMA.md
-    └── PROOF.md
+    ├── PROOF.md
+    └── proof/                   # evidence JSON from the live runs
 ```
 
 ## License

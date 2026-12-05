@@ -33,6 +33,23 @@ resource "aws_iam_role_policy" "check_guardrails" {
         Resource = aws_dynamodb_table.rate_limit_counters.arn
       },
       {
+        # Post-approval recheck: confirm the decision approval_callback
+        # reserved. The table's CMK (data key) is covered below.
+        Effect   = "Allow"
+        Action   = ["dynamodb:GetItem"]
+        Resource = aws_dynamodb_table.pending_approvals.arn
+      },
+      {
+        # do-not-remediate tag on the IAM user or role a credential
+        # playbook would change, for findings in this account.
+        Effect = "Allow"
+        Action = ["iam:ListUserTags", "iam:ListRoleTags"]
+        Resource = [
+          "${local.arn_prefix}:iam::${local.account_id}:user/*",
+          "${local.arn_prefix}:iam::${local.account_id}:role/*",
+        ]
+      },
+      {
         # GetResources (Resource Groups Tagging API) has no resource-level
         # support - it's how the denylist check works generically across
         # resource types without per-service Describe/Get calls.
@@ -59,8 +76,8 @@ resource "aws_iam_role_policy" "check_guardrails" {
       },
       ], local.org_mode ? [
       {
-        # Org mode: read a member account's resource tags for the
-        # do-not-remediate check.
+        # Org mode: read a member account's resource and IAM principal
+        # tags for the do-not-remediate check.
         Effect   = "Allow"
         Action   = ["sts:AssumeRole"]
         Resource = [for id in var.org_member_account_ids : "${local.arn_prefix}:iam::${id}:role/${local.member_guardrails_role_name}"]
@@ -78,7 +95,7 @@ resource "aws_lambda_function" "check_guardrails" {
   # lives in the state machine definition (Retry/Catch); API Gateway
   # surfaces a synchronous error response directly to the caller.
   function_name                  = "${local.name_prefix}-check-guardrails"
-  description                    = "Step 3: circuit breaker, rate limit, and resource-denylist checks - see remediation_common.guardrails."
+  description                    = "Step 3: circuit breaker, rate limit, do-not-remediate and approval checks - see remediation_common.guardrails."
   role                           = aws_iam_role.check_guardrails.arn
   handler                        = "handler.handler"
   runtime                        = "python3.12"
@@ -93,10 +110,11 @@ resource "aws_lambda_function" "check_guardrails" {
 
   environment {
     variables = {
-      PAUSE_PARAMETER_NAME       = aws_ssm_parameter.pause.name
-      PAUSE_PARAMETER_KMS_KEY_ID = aws_kms_key.data.arn
-      RATE_LIMIT_TABLE_NAME      = aws_dynamodb_table.rate_limit_counters.name
-      CIRCUIT_BREAKER_MULTIPLIER = "3"
+      PAUSE_PARAMETER_NAME         = aws_ssm_parameter.pause.name
+      PAUSE_PARAMETER_KMS_KEY_ID   = aws_kms_key.data.arn
+      RATE_LIMIT_TABLE_NAME        = aws_dynamodb_table.rate_limit_counters.name
+      PENDING_APPROVALS_TABLE_NAME = aws_dynamodb_table.pending_approvals.name
+      CIRCUIT_BREAKER_MULTIPLIER   = "3"
       # Both empty outside org mode.
       MEMBER_GUARDRAILS_ROLE_NAME = local.org_mode ? local.member_guardrails_role_name : ""
       MEMBER_ACCOUNT_IDS          = join(",", var.org_member_account_ids)

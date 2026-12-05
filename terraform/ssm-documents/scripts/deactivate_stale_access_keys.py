@@ -36,7 +36,27 @@ def stale_reason(key, last_used, max_age_days, max_unused_days, now):
 
 
 def handler(events, _context):
-    user_name = events["ResourceArn"].rsplit("/", 1)[-1]
+    resource_arn = events["ResourceArn"]
+    # arn:<partition>:iam::<account>:user/<path/>name - IAM is global, so no region.
+    arn_parts = resource_arn.split(":", 5)
+    if (
+        len(arn_parts) != 6
+        or arn_parts[0] != "arn"
+        or arn_parts[2] != "iam"
+        or arn_parts[3]
+        or not arn_parts[5].startswith("user/")
+        or not arn_parts[5].rsplit("/", 1)[-1]
+    ):
+        raise ValueError(f"{resource_arn} is not an IAM user ARN.")
+    user_name = arn_parts[5].rsplit("/", 1)[-1]
+    # User names repeat across accounts. Deactivating a same-named user's
+    # keys here would leave the finding's real user untouched.
+    own_account = boto3.client("sts").get_caller_identity()["Account"]
+    if arn_parts[4] != own_account:
+        raise ValueError(
+            f"The finding is for account {arn_parts[4]}, but this automation runs in "
+            f"{own_account}. Deactivate the keys from their own account."
+        )
     max_age_days = int(events["MaxKeyAgeDays"])
     max_unused_days = int(events["MaxUnusedDays"])
     exempt_tag_key = events.get("ExemptTagKey") or ""

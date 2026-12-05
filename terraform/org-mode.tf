@@ -15,8 +15,17 @@ locals {
   member_execution_role_name  = "${local.name_prefix}-member-execution-role"
   member_guardrails_role_name = "${local.name_prefix}-member-guardrails-role"
 
-  member_account_roots           = [for id in var.org_member_account_ids : "${local.arn_prefix}:iam::${id}:root"]
-  member_automation_role_pattern = "${local.arn_prefix}:iam::*:role/${local.name_prefix}-*-automation-role"
+  member_account_roots = [for id in var.org_member_account_ids : "${local.arn_prefix}:iam::${id}:root"]
+
+  # The exact playbook role names modules/playbook-roles creates; keep in
+  # sync with it. Not a "${prefix}-*-automation-role" pattern, which any
+  # member user able to create such a role could match. The account part
+  # is a wildcard because the policies using this already limit the
+  # principal to member_account_roots, and it keeps their size constant.
+  member_automation_role_arns = [
+    for role in ["s3", "credentials", "sg", "isolation", "stale-keys", "revoke-sessions"] :
+    "${local.arn_prefix}:iam::*:role/${local.name_prefix}-${role}-automation-role"
+  ]
 
   document_share = local.org_mode ? {
     type        = "Share"

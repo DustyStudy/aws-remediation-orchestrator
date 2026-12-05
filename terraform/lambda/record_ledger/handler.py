@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 import boto3
-from remediation_common import ledger
+from remediation_common import ledger, notify
 
 _dynamodb = boto3.resource("dynamodb")
 _sns = boto3.client("sns")
@@ -42,14 +42,21 @@ def handler(event: dict[str, Any], _context: Any) -> dict[str, Any]:
         execution_id=execution_id,
         execution_status=execution_status,
         timestamp=timestamp,
+        workflow_execution_arn=event.get("workflow_execution_arn"),
     )
 
     table = _dynamodb.Table(LEDGER_TABLE_NAME)
     table.put_item(Item=item)
 
+    # The ledger item is written first and keyed on the state's EnteredTime,
+    # so it survives a failed publish and a retry rewrites the same item. The
+    # publish error is still raised: Step Functions retries it, and if it
+    # persists the execution fails and the ExecutionsFailed alarm fires,
+    # rather than the notification being dropped without a trace.
+
     _sns.publish(
         TopicArn=NOTIFICATION_TOPIC_ARN,
-        Subject=f"[{outcome}] {finding['title']}"[:100],
+        Subject=notify.subject(f"[{outcome}] {finding['title']}"),
         Message=(
             f"Finding: {finding['title']}\n"
             f"Resource: {finding['resource_arn'] or finding['resource_type']}\n"

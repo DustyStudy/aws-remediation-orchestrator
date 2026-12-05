@@ -27,6 +27,7 @@ def run(load_module, monkeypatch):
             "AccessKeyLastUsed": {"LastUsedDate": last_used[AccessKeyId]} if last_used.get(AccessKeyId) else {}
         }
         iam.list_user_tags.return_value = {"Tags": list(tags)}
+        iam.get_caller_identity.return_value = {"Account": "123456789012"}
         monkeypatch.setattr(module.boto3, "client", lambda service: iam)
         result = module.handler(
             {"ResourceArn": USER_ARN, "MaxKeyAgeDays": "90", "MaxUnusedDays": "45", "ExemptTagKey": exempt_tag_key},
@@ -88,6 +89,7 @@ def test_unreadable_tags_fail_instead_of_guessing(load_module, monkeypatch):
     module = load_module(SCRIPT)
     iam = MagicMock()
     iam.list_user_tags.side_effect = ClientError({"Error": {"Code": "AccessDenied"}}, "ListUserTags")
+    iam.get_caller_identity.return_value = {"Account": "123456789012"}
     monkeypatch.setattr(module.boto3, "client", lambda service: iam)
 
     with pytest.raises(ClientError):
@@ -96,3 +98,29 @@ def test_unreadable_tags_fail_instead_of_guessing(load_module, monkeypatch):
             None,
         )
     iam.update_access_key.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "arn",
+    [
+        "arn:aws:iam::999999999999:user/team/alice",
+        "alice",
+        "arn:aws:iam::123456789012:role/alice",
+        # Not IAM, or not a global IAM user, though ":user/" appears in it.
+        "arn:aws:ec2::123456789012:user/alice",
+        "arn:aws:iam:us-east-1:123456789012:user/alice",
+        "arn:aws:sts::123456789012:assumed-role/x:user/alice",
+        "arn:aws:iam::123456789012:group/team:user/alice",
+    ],
+)
+def test_a_user_outside_this_account_is_refused(load_module, monkeypatch, arn):
+    module = load_module(SCRIPT)
+    client = MagicMock()
+    client.get_caller_identity.return_value = {"Account": "123456789012"}
+    client.list_access_keys.return_value = {"AccessKeyMetadata": [_key("AKIA1", 400)]}
+    client.get_access_key_last_used.return_value = {"AccessKeyLastUsed": {}}
+    monkeypatch.setattr(module.boto3, "client", lambda service: client)
+
+    with pytest.raises(ValueError):
+        module.handler({"ResourceArn": arn, "MaxKeyAgeDays": "90", "MaxUnusedDays": "45"}, None)
+    client.update_access_key.assert_not_called()

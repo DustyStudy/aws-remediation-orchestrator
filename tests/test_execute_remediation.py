@@ -126,3 +126,80 @@ def test_other_account_finding_stays_local_outside_org_mode(load_module):
 
     handler._sts.assume_role.assert_not_called()
     assert result["outcome"] == "failed"
+
+
+# --- status handling, idempotency, parameters ---------------------------
+
+WORKFLOW = "arn:aws:states:us-east-1:111111111111:execution:remediation-orchestrator:run-1"
+HUB_FINDING = {**MEMBER_FINDING, "account_id": "111111111111"}
+
+
+def run_local(load_module, ssm, **event):
+    handler = load_module(HANDLER, MEMBER_EXECUTION_ROLE_NAME="", POLL_INTERVAL_SECONDS="0")
+    handler._ssm = ssm
+    handler._sts = MagicMock()
+    return handler.handler({"finding": HUB_FINDING, "policy": POLICY, **event}, Context())
+
+
+@pytest.mark.parametrize("status, outcome", [
+    ("CompletedWithSuccess", "executed"),
+    ("CompletedWithFailure", "failed"),
+    ("Rejected", "failed"),
+    ("Exited", "failed"),
+    ("ChangeCalculationFailed", "failed"),
+    ("ChangeCalendarOverrideRejected", "failed"),
+])
+def test_every_terminal_status_ends_polling(load_module, status, outcome):
+    ssm = make_ssm(status=status)
+    result = run_local(load_module, ssm)
+
+    assert ssm.get_automation_execution.call_count == 1
+    assert (result["execution_status"], result["outcome"], result["deadline_hit"]) == (status, outcome, False)
+
+
+def test_an_execution_running_at_the_deadline_is_recorded_as_still_running(load_module, monkeypatch):
+    handler = load_module(HANDLER, MEMBER_EXECUTION_ROLE_NAME="", POLL_INTERVAL_SECONDS="0")
+    handler._ssm = make_ssm(status="InProgress")
+    handler._sts = MagicMock()
+    # Deadline set at 0; the first poll sees InProgress, then time is up.
+    monkeypatch.setattr(handler.time, "monotonic", MagicMock(side_effect=[0, 0, 10_000]))
+
+    result = handler.handler({"finding": HUB_FINDING, "policy": POLICY}, Context())
+
+    assert result["deadline_hit"] is True
+    assert result["outcome"] == "failed"
+    assert result["execution_status"] == "InProgress (still running at poll deadline)"
+
+
+def test_a_retried_invocation_reuses_the_client_token(load_module):
+    ssm = make_ssm()
+    run_local(load_module, ssm, workflow_execution_arn=WORKFLOW)
+    run_local(load_module, ssm, workflow_execution_arn=WORKFLOW)
+    first, second = (call.kwargs["ClientToken"] for call in ssm.start_automation_execution.call_args_list)
+    assert first == second
+
+    run_local(load_module, ssm, workflow_execution_arn=WORKFLOW.replace("run-1", "run-2"))
+    assert ssm.start_automation_execution.call_args.kwargs["ClientToken"] != first
+
+
+def test_no_client_token_without_a_workflow_execution(load_module):
+    ssm = make_ssm()
+    run_local(load_module, ssm)
+    assert "ClientToken" not in ssm.start_automation_execution.call_args.kwargs
+
+
+def test_s3_public_access_gets_the_bucket_owner_account(handler):
+    params = handler._document_parameters(FINDING, "remediation-orchestrator-S3PublicAccessRemediation")
+
+    assert params["AccountId"] == ["123456789012"]
+
+
+def test_an_external_document_with_the_same_suffix_gets_no_account_id(handler):
+    # External documents are named by full ARN and may not declare AccountId;
+    # SSM rejects a parameter a document doesn't declare.
+    external = "arn:aws:ssm:us-east-1:999999999999:document/other-S3PublicAccessRemediation"
+
+    params = handler._document_parameters(FINDING, external)
+
+    assert "AccountId" not in params
+

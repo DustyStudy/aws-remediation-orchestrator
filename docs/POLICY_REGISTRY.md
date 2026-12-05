@@ -13,7 +13,7 @@ the table for a break-glass change without a `terraform apply`.
 | `match_id` | string (key) | Unique id for the rule. `default` is required - it's the fallback applied when nothing else matches. |
 | `match_field` | `"type_prefix"` \| `"generator_id"` \| `"vulnerability_id"` | Which normalized finding field to match against. `vulnerability_id` is the finding's first `Vulnerabilities[].Id`, such as a CVE from Amazon Inspector. |
 | `match_value` | string | Prefix to match, or the exact id for `vulnerability_id`. `""` on the `default` item (never actually matched against - see below). |
-| `mode` | `"auto"` \| `"approval_required"` \| `"dry_run"` \| `"ignore"` | What happens on a match. |
+| `mode` | `"auto"` \| `"approval_required"` \| `"dry_run"` \| `"ignore"` | What happens on a match. Terraform rejects any other value in `policy_registry_seed`. |
 | `action_document` | string | SSM Automation document name. Required for `auto`/`approval_required`. |
 | `action_document_owner` | `"self"` \| `"external"` | Informational - documents which deployment owns the document. |
 | `nist_controls` | list of string | NIST 800-53 control IDs this remediation addresses, carried into the audit ledger and evidence export. |
@@ -75,8 +75,22 @@ ledger for review, never silently dropped or silently acted on.
 
 Set `action_document` to the full document name and add its ARN to
 `var.external_ssm_document_arns` - that's what grants
-`execute_remediation`'s IAM role permission to start it. For example, to
-route a finding to a document another team already maintains:
+`execute_remediation`'s IAM role permission to start it. Each entry must
+be a full SSM document ARN
+(`arn:<partition>:ssm:<region>:<account>:document/<name>`); wildcards
+are rejected.
+
+**Trust model.** An external document runs with this deployment's
+privileges: `execute_remediation` can pass any of the six playbook
+automation roles to SSM, so whoever can edit the document decides what
+runs with them. List only documents you control. External documents run
+for findings from the hub account only; in org mode the member execution
+role may start only this deployment's own `<prefix>-*` documents, so a
+member account's finding routed to an external document fails (see
+[ORG_MODE.md](ORG_MODE.md#limits)).
+
+For example, to route a finding to a document another team already
+maintains:
 
 ```hcl
 external_ssm_document_arns = [
@@ -103,7 +117,9 @@ policy_registry_seed = {
 `execute_remediation`'s parameter mapping
 (`terraform/lambda/execute_remediation/handler.py`, `_document_parameters`)
 passes `ResourceArn` and `FindingId` to every document (plus
-`AccountId` for `DisableCompromisedCredentials`, and `AccountId` plus
-`RoleName` for `RevokeRoleSessions`). The documents this repo
+`AccountId` for `S3PublicAccessRemediation`, which passes it to S3 as
+`ExpectedBucketOwner`; `AccountId` and `UserName` for
+`DisableCompromisedCredentials`; and `AccountId` plus `RoleName` for
+`RevokeRoleSessions`). The documents this repo
 ships give every other parameter a default. An external document with a
 different parameter contract needs its own branch added there.

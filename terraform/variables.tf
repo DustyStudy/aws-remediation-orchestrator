@@ -1,7 +1,15 @@
 variable "name_prefix" {
   type        = string
-  description = "Prefix used for naming all resources created by this module."
+  description = "Prefix used for naming all resources created by this module. Lowercase letters, digits and hyphens, at most 32 characters. The access-logs bucket name (prefix + 26 characters + the region's name) must also fit S3's 63-character limit, which a plan checks against the actual region."
   default     = "remediation-orchestrator"
+
+  validation {
+    # Bucket names need lowercase; Lambda function, SNS topic and SQS queue
+    # names reject dots. 32: the longest derived IAM role name is prefix +
+    # "-revoke-sessions-automation-role" (32), and IAM allows 64.
+    condition     = can(regex("^[a-z0-9][a-z0-9-]{0,31}$", var.name_prefix))
+    error_message = "name_prefix must be 1-32 lowercase letters, digits or hyphens, starting with a letter or digit."
+  }
 }
 
 variable "notification_email" {
@@ -52,8 +60,15 @@ variable "evidence_export_schedule" {
 
 variable "evidence_lookback_hours" {
   type        = number
-  description = "How far back the evidence exporter looks each run. Should be >= the evidence_export_schedule interval so no ledger entry is skipped."
+  description = "Length in hours of each fixed UTC evidence period (24 = whole UTC days). Each run re-exports the last two ended periods, so keep the evidence_export_schedule interval at or below this."
   default     = 24
+
+  validation {
+    # Periods are aligned to the epoch; a length that neither divides a day
+    # nor is whole days (e.g. 25) would start periods at drifting hours.
+    condition     = var.evidence_lookback_hours >= 1 && floor(var.evidence_lookback_hours) == var.evidence_lookback_hours && (24 % max(var.evidence_lookback_hours, 1) == 0 || var.evidence_lookback_hours % 24 == 0)
+    error_message = "evidence_lookback_hours must be a whole number of hours that divides 24 (1, 2, 3, 4, 6, 8, 12, 24) or is a multiple of 24."
+  }
 }
 
 variable "policy_registry_seed" {
@@ -86,12 +101,39 @@ variable "policy_registry_seed" {
     condition     = contains(keys(var.policy_registry_seed), "default")
     error_message = "policy_registry_seed must include a \"default\" item."
   }
+
+  validation {
+    # The values remediation_common/policy.py and the state machine's
+    # ModeChoice accept; anything else would fail every matching finding.
+    condition     = alltrue([for item in values(var.policy_registry_seed) : contains(["auto", "approval_required", "dry_run", "ignore"], item.mode)])
+    error_message = "Every policy_registry_seed item's mode must be one of auto, approval_required, dry_run, ignore."
+  }
 }
 
 variable "external_ssm_document_arns" {
   type        = list(string)
-  description = "ARNs of SSM Automation documents owned by other deployments that a policy_registry_seed item points at via action_document. The orchestrator's execution role is granted ssm:StartAutomationExecution on exactly these ARNs plus the documents it creates itself - nothing broader."
+  description = <<-EOT
+    ARNs of SSM Automation documents owned by other deployments that a
+    policy_registry_seed item points at via action_document. The
+    orchestrator's execution role is granted ssm:StartAutomationExecution
+    on exactly these ARNs plus the documents it creates itself - nothing
+    broader.
+
+    Trust model: an external document runs with this deployment's
+    privileges (the execution role may pass every playbook automation
+    role), so whoever can edit the document controls what runs. List only
+    documents you control. Each entry must be a full SSM document ARN, no
+    wildcards. External documents run for findings from this (hub) account
+    only; in org mode a member account's execution role can start only
+    this deployment's own documents. See docs/POLICY_REGISTRY.md.
+  EOT
   default     = []
+
+  validation {
+    # The account is empty for Amazon-owned documents (AWS-*).
+    condition     = alltrue([for arn in var.external_ssm_document_arns : can(regex("^arn:aws(-us-gov|-cn)?:ssm:[a-z0-9-]+:([0-9]{12})?:document/[A-Za-z0-9_.-]{3,128}$", arn))])
+    error_message = "Each external_ssm_document_arns entry must be a full SSM document ARN (arn:<partition>:ssm:<region>:<account>:document/<name>, account empty for Amazon-owned documents) with no wildcards."
+  }
 }
 
 variable "org_member_account_ids" {

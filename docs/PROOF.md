@@ -517,7 +517,7 @@ generic-looking failure with no indication the click had no effect.
 - **Guardrails under load.** *Covered by Run 2.* `max_actions_per_hour` and the circuit breaker (`/remediation-orchestrator/paused`) were never exercised - only one finding per policy ran, well under any rate limit.
 - **`export_evidence`.** *Covered by Run 2.* The scheduled evidence exporter (`rate(1 day)`) was not manually invoked or verified against the ledger entries this run produced.
 - **Multi-account / GovCloud.** Tested in one commercial-partition account only. *Run 2 covers multi-account.*
-- **The approval link's known limitation.** `approval_callback/handler.py`'s own docstring notes the HMAC signature proves the link wasn't tampered with, not who clicked it - anyone with the email can decide. Not attacked or re-verified here.
+- **The approval link's known limitation (pre-2.0 flow).** At the time, `approval_callback/handler.py`'s docstring noted the HMAC signature proves the link wasn't tampered with, not who clicked it - anyone with the email can decide. Not attacked or re-verified here.
 - **Cost.** Real Lambda/Step Functions/DynamoDB/KMS/Secrets Manager charges accrued for roughly the hour this was live; not measured.
 
 ## 4. Reproduce it

@@ -41,7 +41,7 @@ resource "aws_kms_key" "data" {
         Action    = ["kms:Decrypt", "kms:GenerateDataKey*"]
         Resource  = "*"
         Condition = {
-          ArnLike = { "aws:PrincipalArn" = local.member_automation_role_pattern }
+          ArnLike = { "aws:PrincipalArn" = local.member_automation_role_arns }
         }
       },
     ] : [])

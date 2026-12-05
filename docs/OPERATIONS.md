@@ -86,6 +86,39 @@ table replacement is needed. Its TTL remains 24 hours; choose an approval
 timeout no longer than that. Waiting Map iterations count toward the five
 active-finding limit.
 
+## Upgrade to 2.2.0
+
+1. Drain or stop executions waiting for approval first. An execution started
+   before the upgrade keeps its old definition, which does not pass the
+   approval to the recheck, so its approval is blocked as
+   `approval_not_verified` and nothing runs.
+2. In org mode, apply modules/playbook-roles in each member account before
+   upgrading the hub: the member guardrails role gains `iam:ListUserTags` and
+   `iam:ListRoleTags`. Until it has them, the upgraded hub's guardrail check
+   fails closed with `AccessDenied` on credential findings from that account
+   (and on findings whose resource is an IAM user or role), so none of them
+   are remediated.
+3. The module now manages the evidence bucket's policy (a deny on requests
+   without TLS). Applying it replaces any bucket policy added outside
+   Terraform, so merge such statements into the module first or they are lost.
+4. Evidence reports move to a new prefix,
+   `remediation-orchestrator/periods/<period start>/<account>-<region>.json`,
+   and the folder date is now the start of the period the report covers, not
+   the date of the run. Reports written before the upgrade stay in their
+   run-date folders (`remediation-orchestrator/<run date>/`) and are not
+   overwritten. Consumers that read run-date folders must switch to
+   `periods/`; see [EVIDENCE_SCHEMA.md](EVIDENCE_SCHEMA.md).
+5. `evidence_lookback_hours` is now the length of each fixed UTC evidence
+   period, not a look-back window, and must divide 24 or be a multiple of
+   24. A value padded for slack (such as 25) is rejected; set it to 24.
+6. Expect new `blocked` ledger items: findings aggregated from another region
+   (`region_not_served`) and, outside org mode, from another account
+   (`account_not_onboarded`). Deploy per region, or use org mode, to act on them.
+7. `dry_run` and `ignore` findings no longer count toward the rate limit, so a
+   detector burst that only reaches dry-run policies cannot trip the breaker.
+8. State machine logs no longer include execution data; use execution history
+   for inputs and outputs.
+
 ## Verification
 
 ```sh

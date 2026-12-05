@@ -16,6 +16,14 @@ resource "aws_s3_bucket" "access_logs" {
   bucket        = "${local.name_prefix}-access-logs-${local.account_id}-${local.region}"
   force_destroy = var.evidence_bucket_force_destroy
   tags          = local.common_tags
+
+  lifecycle {
+    # The longest name this module derives from name_prefix.
+    precondition {
+      condition     = length("${local.name_prefix}-access-logs-${local.account_id}-${local.region}") <= 63
+      error_message = "name_prefix is too long for this region: \"${local.name_prefix}-access-logs-${local.account_id}-${local.region}\" exceeds S3's 63-character bucket name limit. Shorten name_prefix to at most ${63 - 26 - length(local.region)} characters."
+    }
+  }
 }
 
 resource "aws_s3_bucket_public_access_block" "access_logs" {
@@ -65,8 +73,19 @@ resource "aws_s3_bucket_policy" "access_logs" {
         StringEquals = { "aws:SourceAccount" = local.account_id }
         ArnLike      = { "aws:SourceArn" = aws_s3_bucket.evidence.arn }
       }
+      }, {
+      Sid       = "DenyInsecureTransport"
+      Effect    = "Deny"
+      Principal = "*"
+      Action    = "s3:*"
+      Resource  = [aws_s3_bucket.access_logs.arn, "${aws_s3_bucket.access_logs.arn}/*"]
+      Condition = {
+        Bool = { "aws:SecureTransport" = "false" }
+      }
     }]
   })
+
+  depends_on = [aws_s3_bucket_public_access_block.access_logs]
 }
 
 resource "aws_s3_bucket_lifecycle_configuration" "access_logs" {
@@ -110,6 +129,27 @@ resource "aws_s3_bucket_public_access_block" "evidence" {
   block_public_policy     = true
   ignore_public_acls      = true
   restrict_public_buckets = true
+}
+
+resource "aws_s3_bucket_policy" "evidence" {
+  bucket = aws_s3_bucket.evidence.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid       = "DenyInsecureTransport"
+      Effect    = "Deny"
+      Principal = "*"
+      Action    = "s3:*"
+      Resource  = [aws_s3_bucket.evidence.arn, "${aws_s3_bucket.evidence.arn}/*"]
+      Condition = {
+        Bool = { "aws:SecureTransport" = "false" }
+      }
+    }]
+  })
+
+  # S3 rejects concurrent PutBucketPolicy/PutPublicAccessBlock calls.
+  depends_on = [aws_s3_bucket_public_access_block.evidence]
 }
 
 resource "aws_s3_bucket_versioning" "evidence" {

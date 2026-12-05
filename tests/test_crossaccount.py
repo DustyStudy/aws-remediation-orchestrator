@@ -48,5 +48,8 @@ def test_is_onboarded():
     assert crossaccount.is_onboarded(FUNCTION_ARN, "111111111111", members)
     assert crossaccount.is_onboarded(FUNCTION_ARN, "222222222222", members)
     assert not crossaccount.is_onboarded(FUNCTION_ARN, "333333333333", members)
-    # Outside org mode nothing is filtered.
-    assert crossaccount.is_onboarded(FUNCTION_ARN, "333333333333", [])
+    # Outside org mode only this function's own account is onboarded: a
+    # finding aggregated from another account must not act on a same-named
+    # resource here.
+    assert crossaccount.is_onboarded(FUNCTION_ARN, "111111111111", [])
+    assert not crossaccount.is_onboarded(FUNCTION_ARN, "333333333333", [])

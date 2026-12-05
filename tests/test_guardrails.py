@@ -143,3 +143,35 @@ def test_denylist_tag_match_is_case_insensitive_on_value(tag_value):
     }
     result = guardrails.check_resource_denylist(client, "arn:aws:s3:::bucket")
     assert result.allowed is False
+
+
+# --- principal denylist --------------------------------------------------
+
+def test_principal_tag_on_the_second_page_is_found():
+    iam = MagicMock()
+    iam.list_user_tags.side_effect = [
+        {"Tags": [{"Key": "env", "Value": "prod"}], "IsTruncated": True, "Marker": "m1"},
+        {"Tags": [{"Key": "do-not-remediate", "Value": "true"}], "IsTruncated": False},
+    ]
+    iam.list_role_tags.side_effect = [
+        {"Tags": [], "IsTruncated": True, "Marker": "r1"},
+        {"Tags": [], "IsTruncated": False},
+    ]
+
+    result = guardrails.check_principal_denylist(iam, "alice", "app-role")
+
+    assert result.reason == "principal_tagged_do_not_remediate"
+    assert iam.list_user_tags.call_args_list[1].kwargs == {"UserName": "alice", "Marker": "m1"}
+
+
+def test_role_tag_on_the_second_page_is_found():
+    iam = MagicMock()
+    iam.list_role_tags.side_effect = [
+        {"Tags": [], "IsTruncated": True, "Marker": "r1"},
+        {"Tags": [{"Key": "do-not-remediate", "Value": "TRUE"}], "IsTruncated": False},
+    ]
+
+    result = guardrails.check_principal_denylist(iam, "", "app-role")
+
+    assert result.allowed is False
+    assert iam.list_role_tags.call_args_list[1].kwargs == {"RoleName": "app-role", "Marker": "r1"}
