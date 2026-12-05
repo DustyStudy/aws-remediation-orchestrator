@@ -145,8 +145,9 @@ def approval(_hub, a, _b, _outside):
 
 
 def breaker(_hub, a, _b, _outside):
-    # Limit 2 per hour: two pass, the rest are blocked, and at three times
-    # the limit the breaker trips, which blocks the last one on its own.
+    # The policy is dry_run, and since 2.2.0 only auto and approval_required
+    # findings count, so all seven stay dry_run and the breaker never trips.
+    # To see the limit block, point live-test-rate-limit at a playbook in auto.
     for n in range(1, 8):
         a.import_finding(f"rate-{n}", "live-test/rate-limit", f"Rate limit test {n}",
                          {"Type": "Other", "Id": f"live-test-rate-{n}"}, severity="LOW")

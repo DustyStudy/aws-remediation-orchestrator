@@ -89,7 +89,12 @@ def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
     )
     tagging = boto3.client("resourcegroupstaggingapi", **member) if member else _tagging
     resource_arn = finding["resource_arn"]
-    if resource_arn and not resource_arn.startswith("arn:") and finding.get("resource_type") == "AwsS3Bucket":
+    # Wiz imports resources as type "Other", so a policy routed to the S3
+    # playbook also marks a bare name as a bucket.
+    s3_playbook = str(matched_policy.get("action_document", "")).endswith("S3PublicAccessRemediation")
+    if resource_arn and not resource_arn.startswith("arn:") and (
+        finding.get("resource_type") == "AwsS3Bucket" or s3_playbook
+    ):
         # A bucket can be named by its bare name; its ARN has no region or account.
         resource_arn = f"arn:{function_arn.split(':')[1]}:s3:::{resource_arn}"
     resource = guardrails.check_resource_denylist(tagging, resource_arn)

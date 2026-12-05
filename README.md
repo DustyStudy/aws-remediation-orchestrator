@@ -169,12 +169,10 @@ CI (`.github/workflows/lint-and-scan.yml`) runs compileall, pytest and ruff,
 plus `terraform fmt`/`validate`/`test`/`tflint`/Checkov, on every push and PR.
 `security-scan.yml` (Gitleaks, Trivy, zizmor) and `codeql.yml` run alongside.
 
-**Latest results (2.2.0 release, 2026-12-01):** from a fresh clone
-and a fresh hash-pinned install, compileall, ruff, pytest (278 passed),
-`terraform fmt`, `validate` and `test` (21 runs passed) all pass. These
-mock AWS. The 2.2.0 changes to guardrails, approval verification, evidence
-export and the S3 playbook have **not** yet run in a live AWS account; the
-live runs below cover 2.1.1 and earlier.
+**Latest results (2.2.0 release, 2026-12-05):** compileall, ruff, pytest
+(285 passed), `terraform fmt`, `validate` and `test` (21 runs passed) all
+pass. These mock AWS. Live run 9 deployed the 2.2.0 candidate `788a88c`;
+the three review fixes made after it (F32-F34) have not run live.
 [`RELEASE_CHECKLIST.md`](RELEASE_CHECKLIST.md) has the evidence and the
 checks still open.
 
@@ -191,7 +189,7 @@ the call is made:
 | How DynamoDB parses an expression | `consumed` is a reserved word, so the approval callback's update raised `ValidationException` instead of the conditional-check error the handler caught | `ExpressionAttributeNames` in both expressions |
 | Account quotas | A new account's Lambda concurrency limit can be 10, below the reserved concurrency the functions asked for | `enable_lambda_reserved_concurrency` |
 
-Eight runs so far. The first, in one account, carried a real finding through a
+Nine runs so far. The first, in one account, carried a real finding through a
 real human deny click. The second ran org mode across four accounts:
 playbooks remediated real buckets, a security group and a role in three
 accounts, and the rate limit, circuit breaker, tag denylist and evidence
@@ -219,6 +217,11 @@ and all 500 executions still succeeded, with one ledger item per finding.
 Run 8 (2026-11-24) tested the 2.1.0 release, `f28e775`. An execution still
 waiting for approval at its time limit was stopped without remediating, and
 the `ExecutionsTimedOut` alarm notification arrived.
+
+Run 9 (2026-12-05) tested the 2.2.0 candidate, `788a88c`. IAM-signed
+approve, deny and timeout recorded who decided, the S3 playbook passed the
+bucket owner, dry-run findings stayed out of the rate limit, and evidence
+was exported under `periods/`.
 
 ## Repository layout
 

@@ -119,6 +119,10 @@ run "workflow_contract" {
     error_message = "The recheck must verify the approval against the reserved pending-approvals item, not the task output alone."
   }
   assert {
+    condition     = aws_lambda_function.execute_remediation.environment[0].variables.OWNED_S3_DOCUMENT_NAME == aws_ssm_document.s3_public_access_remediation.name
+    error_message = "execute_remediation must know this deployment's S3 document, or it drops ExpectedBucketOwner."
+  }
+  assert {
     condition     = aws_sfn_state_machine.orchestrator.logging_configuration[0].include_execution_data == false
     error_message = "Execution data would log the approval task token."
   }
