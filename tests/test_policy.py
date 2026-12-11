@@ -164,3 +164,33 @@ def test_product_rule_beats_an_equal_rule_without_product():
     finding = {"type_prefix": "TTPs/UnauthorizedAccess:IAMUser", "product": "aws/guardduty"}
     loose = _product_rule(match_id="a-loose", product="")
     assert policy.select_policy([loose, _product_rule()], finding)["match_id"] == "guardduty-creds"
+
+
+def _lookup(load_module, mode, **finding_extra):
+    from unittest.mock import MagicMock
+
+    module = load_module("terraform/lambda/lookup_policy/handler.py", POLICY_TABLE_NAME="policies")
+    module._dynamodb = MagicMock()
+    rule = {**S3_ITEM, "mode": mode}
+    module._dynamodb.Table.return_value.scan.return_value = {"Items": [DEFAULT_ITEM, rule]}
+    finding = {"type_prefix": "Software and Configuration Checks/S3", "severity_label": "HIGH", **finding_extra}
+    return module.handler({"finding": finding}, None)["policy"]
+
+
+def test_rerouted_finding_never_runs_unattended(load_module):
+    matched = _lookup(load_module, "auto", rerouted_from_account_id="111111111111")
+
+    assert matched["mode"] == "approval_required"
+    assert matched["mode_forced_by"] == "rerouted_finding"
+
+
+@pytest.mark.parametrize("mode", ["dry_run", "ignore", "approval_required"])
+def test_rerouted_finding_keeps_other_modes(load_module, mode):
+    matched = _lookup(load_module, mode, rerouted_from_account_id="111111111111")
+
+    assert matched["mode"] == mode
+    assert "mode_forced_by" not in matched
+
+
+def test_auto_stays_auto_without_rerouting(load_module):
+    assert _lookup(load_module, "auto")["mode"] == "auto"

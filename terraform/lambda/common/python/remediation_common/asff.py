@@ -7,19 +7,24 @@ lets one state machine handle any of them.
 """
 from __future__ import annotations
 
+import re
 from typing import Any
 
+_INSTANCE_ARN = re.compile(r"arn:([a-z-]+):ec2:([a-z0-9-]+):([0-9]{12}):instance/i-(?:[0-9a-f]{8}|[0-9a-f]{17})")
 
 class MalformedFindingError(ValueError):
     """Raised when a Security Hub finding is missing fields we require."""
 
 
-def normalize(finding: dict[str, Any]) -> dict[str, Any]:
+def normalize(finding: dict[str, Any], hub_account_id: str | None = None) -> dict[str, Any]:
     """Reduce a raw ASFF finding to the fields the state machine needs.
 
     Deliberately narrow: this is not a general-purpose ASFF parser, it's the
     subset of fields the policy registry, guardrails, and ledger actually
     key on. Extend it as new policies need more signal.
+
+    ``hub_account_id`` is the orchestrator's own account; without it no Wiz
+    bridge finding is rerouted to its instance's account.
     """
     if not isinstance(finding, dict):
         raise MalformedFindingError("finding must be an object")
@@ -62,9 +67,15 @@ def normalize(finding: dict[str, Any]) -> dict[str, Any]:
     except KeyError as exc:
         raise MalformedFindingError(f"finding missing required field: {exc}") from exc
 
-    primary_resource = resources[0] if resources else {}
+    primary_resource = resources[0] if resources else {"Id": ""}
+    # ASFF requires a string Id on every resource.
+    if not isinstance(primary_resource.get("Id"), str):
+        raise MalformedFindingError("invalid Resources[0].Id")
+    routed_account_id = (
+        _wiz_bridge_instance_account(finding, primary_resource, region, hub_account_id) or aws_account_id
+    )
 
-    return {
+    normalized = {
         "finding_id": finding_id,
         "product_arn": product_arn,
         "product": _product(product_arn),
@@ -75,7 +86,7 @@ def normalize(finding: dict[str, Any]) -> dict[str, Any]:
         "severity_label": severity_label,
         "workflow_status": workflow_status,
         "record_state": record_state,
-        "account_id": aws_account_id,
+        "account_id": routed_account_id,
         "region": region,
         "resource_arn": _canonical_resource_arn(primary_resource.get("Id", "")),
         "resource_type": primary_resource.get("Type", "Other"),
@@ -86,6 +97,10 @@ def normalize(finding: dict[str, Any]) -> dict[str, Any]:
         "first_observed_at": finding.get("FirstObservedAt", finding.get("CreatedAt", "")),
         "description": finding.get("Description", ""),
     }
+    if routed_account_id != aws_account_id:
+        # lookup_policy never lets a rerouted finding run unattended.
+        normalized["rerouted_from_account_id"] = aws_account_id
+    return normalized
 
 
 def should_process(normalized: dict[str, Any]) -> bool:
@@ -165,6 +180,35 @@ def _canonical_resource_arn(arn: str) -> str:
         parts[5] = f"instance/{parts[5]}"
         return ":".join(parts)
     return arn
+
+
+def _wiz_bridge_instance_account(
+    finding: dict[str, Any], resource: dict[str, Any], region: str, hub_account_id: str | None
+) -> str:
+    """Account of the EC2 instance named by a wiz-finding-bridge finding, or "".
+
+    The bridge imports through the hub's default product, which only accepts
+    AwsAccountId equal to the caller, so a Wiz finding about a member
+    instance arrives with the hub's AwsAccountId. Only that exact shape
+    (hub's AwsAccountId and default product, "wiz/" generator, a strict
+    instance ARN in the finding's partition and region) is routed to the
+    instance's account. Requiring the hub keeps a member's self-imported
+    finding from targeting another member; check_guardrails still blocks
+    accounts that aren't onboarded.
+    """
+    account = finding["AwsAccountId"]
+    if not hub_account_id or account != hub_account_id:
+        return ""
+    partition = finding["ProductArn"].split(":")[1] if finding["ProductArn"].count(":") >= 5 else ""
+    own_default = f"arn:{partition}:securityhub:{region}:{account}:product/{account}/default"
+    if finding["ProductArn"] != own_default or not finding["GeneratorId"].startswith("wiz/"):
+        return ""
+    if resource.get("Type") != "AwsEc2Instance":
+        return ""
+    match = _INSTANCE_ARN.fullmatch(resource["Id"])
+    if not match or match.group(1) != partition or match.group(2) != region:
+        return ""
+    return match.group(3)
 
 
 def _vulnerability_id(vulnerabilities: list[dict[str, Any]]) -> str:

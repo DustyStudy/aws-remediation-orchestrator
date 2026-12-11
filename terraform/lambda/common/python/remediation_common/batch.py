@@ -13,7 +13,13 @@ from typing import Any
 from remediation_common import asff
 
 
-def normalize_event(event: dict[str, Any]) -> list[dict[str, Any]]:
+def hub_account_id(context: Any) -> str | None:
+    """This Lambda's account, from ``arn:<partition>:lambda:<region>:<account>:function:<name>``."""
+    parts = str(getattr(context, "invoked_function_arn", "")).split(":")
+    return parts[4] if len(parts) > 4 and parts[4] else None
+
+
+def normalize_event(event: dict[str, Any], hub_account: str | None = None) -> list[dict[str, Any]]:
     detail = event.get("detail")
     findings = detail.get("findings") if isinstance(detail, dict) else None
     if not isinstance(findings, list) or not findings:
@@ -24,7 +30,7 @@ def normalize_event(event: dict[str, Any]) -> list[dict[str, Any]]:
     results = []
     for index, finding in enumerate(findings):
         try:
-            normalized = asff.normalize(finding)
+            normalized = asff.normalize(finding, hub_account)
             skip = not asff.should_process(normalized)
             reason = "not_active_or_already_triaged" if skip else None
         except (asff.MalformedFindingError, TypeError, AttributeError, IndexError):

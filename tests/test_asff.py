@@ -234,3 +234,100 @@ def test_empty_provider_types_are_not_replaced_by_top_level_types():
 def test_malformed_provider_fields_are_rejected(provider):
     with pytest.raises(asff.MalformedFindingError):
         asff.normalize({**BASE_FINDING, "FindingProviderFields": provider})
+
+
+MEMBER_INSTANCE = "arn:aws:ec2:us-east-1:222222222222:instance/i-0abc1234def567890"
+
+
+def wiz_bridge_finding(**overrides):
+    finding = {
+        **BASE_FINDING,
+        "ProductArn": "arn:aws:securityhub:us-east-1:111111111111:product/111111111111/default",
+        "GeneratorId": "wiz/IIS CVE",
+        "AwsAccountId": "111111111111",
+        "Resources": [{"Type": "AwsEc2Instance", "Id": MEMBER_INSTANCE, "Region": "us-east-1"}],
+        "Vulnerabilities": [{"Id": "CVE-2026-105519"}],
+    }
+    finding.update(overrides)
+    return finding
+
+
+HUB = "111111111111"
+
+
+def test_hub_imported_wiz_bridge_finding_routes_to_the_instance_account():
+    normalized = asff.normalize(wiz_bridge_finding(), HUB)
+
+    assert normalized["account_id"] == "222222222222"
+    assert normalized["rerouted_from_account_id"] == HUB
+    assert normalized["resource_arn"] == MEMBER_INSTANCE
+    assert normalized["vulnerability_id"] == "CVE-2026-105519"
+
+
+def test_hub_instance_is_not_marked_rerouted():
+    own = MEMBER_INSTANCE.replace("222222222222", HUB)
+    normalized = asff.normalize(wiz_bridge_finding(Resources=[{"Type": "AwsEc2Instance", "Id": own}]), HUB)
+
+    assert normalized["account_id"] == HUB
+    assert "rerouted_from_account_id" not in normalized
+
+
+def test_ec2_resource_without_id_is_malformed():
+    from remediation_common import batch
+
+    finding = wiz_bridge_finding(Resources=[{"Type": "AwsEc2Instance"}])
+    with pytest.raises(asff.MalformedFindingError):
+        asff.normalize(finding, HUB)
+    result = batch.normalize_event({"id": "e", "detail": {"findings": [finding]}}, HUB)
+    assert result[0]["guardrail_result"]["reason"] == "malformed_finding_or_empty_batch"
+
+
+def test_without_a_hub_account_nothing_is_rerouted():
+    assert asff.normalize(wiz_bridge_finding())["account_id"] == HUB
+
+
+def test_member_imported_wiz_finding_cannot_target_another_member():
+    member_import = wiz_bridge_finding(
+        AwsAccountId="333333333333",
+        ProductArn="arn:aws:securityhub:us-east-1:333333333333:product/333333333333/default",
+    )
+
+    assert asff.normalize(member_import, HUB)["account_id"] == "333333333333"
+
+
+@pytest.mark.parametrize("resource_id", [7, None, ["arn"], {"a": 1}])
+def test_non_string_resource_id_is_malformed(resource_id):
+    with pytest.raises(asff.MalformedFindingError):
+        asff.normalize({**BASE_FINDING, "Resources": [{"Type": "AwsEc2Instance", "Id": resource_id}]})
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"ProductArn": "arn:aws:securityhub:us-east-1::product/aws/inspector"},
+        {"ProductArn": "arn:aws:securityhub:us-east-1:333333333333:product/333333333333/default"},
+        {"ProductArn": "arn:aws:securityhub:us-east-1:111111111111:product/111111111111/other"},
+        {"GeneratorId": "inspector/cve"},
+        {"Resources": [{"Type": "Other", "Id": MEMBER_INSTANCE}]},
+        {"Resources": [{"Type": "AwsEc2Instance", "Id": MEMBER_INSTANCE.replace("arn:aws:", "arn:aws-us-gov:")}]},
+        {"Resources": [{"Type": "AwsEc2Instance", "Id": MEMBER_INSTANCE.replace("us-east-1", "us-west-2")}]},
+        {"Resources": [{"Type": "AwsEc2Instance", "Id": MEMBER_INSTANCE + "/x"}]},
+        {"Resources": [{"Type": "AwsEc2Instance", "Id": "arn:aws:ec2:us-east-1:2222:instance/i-0abc1234def567890"}]},
+        {"Region": "us-west-2"},
+        {"Resources": [{"Type": "AwsEc2Instance", "Id": MEMBER_INSTANCE.replace("222222222222", "٢" * 12)}]},
+        {"Resources": [{"Type": "AwsEc2Instance", "Id": MEMBER_INSTANCE.replace("i-0abc1234def567890", "i-0abc1234def5")}]},
+    ],
+)
+def test_other_findings_keep_aws_account_id(overrides):
+    assert asff.normalize(wiz_bridge_finding(**overrides), HUB)["account_id"] == HUB
+
+
+def test_inspector_finding_keeps_aws_account_id():
+    inspector = {
+        **BASE_FINDING,
+        "ProductArn": "arn:aws:securityhub:us-east-1::product/aws/inspector",
+        "GeneratorId": "AWSInspector",
+        "AwsAccountId": "222222222222",
+        "Resources": [{"Type": "AwsEc2Instance", "Id": "arn:aws:ec2:us-east-1:333333333333:i-0abc1234def567890"}],
+    }
+    assert asff.normalize(inspector, HUB)["account_id"] == "222222222222"

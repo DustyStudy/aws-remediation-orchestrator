@@ -53,6 +53,41 @@ This is why the seeded `default` policy is `dry_run`, not `auto` or
 `ignore`: an unrecognized or mismatched finding gets logged to the
 ledger for review, never silently dropped or silently acted on.
 
+## Example: Wiz CVE findings
+
+With `modules/wiz-finding-bridge` set up to carry the CVE
+(`vulnerability_id_field_path`) and the EC2 instance
+(`resource_id_field_path`, plus the region and account paths when Wiz sends
+a bare `i-...` id), a Wiz finding can drive the same patch playbook as the
+Inspector rule `inspector-iis-cve-2026-105519`. It needs the
+`PatchWindowsInstance` playbook from the "Patch now" change.
+
+```hcl
+wiz-iis-cve-2026-105519 = {
+  match_field           = "vulnerability_id"
+  match_value           = "CVE-2026-105519"
+  product               = "<bridge account id>/default"
+  resource_type         = "AwsEc2Instance"
+  mode                  = "approval_required"
+  action_document       = "remediation-orchestrator-PatchWindowsInstance"
+  action_document_owner = "self"
+  nist_controls         = ["SI-2", "RA-5"]
+  max_actions_per_hour  = 10
+  severity_threshold    = "HIGH"
+  description           = "Patches an instance Wiz reports as vulnerable to the IIS RCE CVE-2026-105519."
+}
+```
+
+`product` keeps Inspector findings for the same CVE on their own rule. The
+bridge imports through `BatchImportFindings`, so anyone in that account
+allowed to call it can also import a finding this rule matches; keep it at
+`approval_required` unless that permission is locked down. In org mode the
+playbook runs in the instance's account (see `docs/ORG_MODE.md`), so this
+also lets that permission request patching of member instances. For such a
+rerouted finding `lookup_policy` turns `auto` into `approval_required`
+anyway (the ledger records `mode_forced_by = "rerouted_finding"`);
+`dry_run` and `ignore` are unchanged.
+
 ## Modes
 
 - **`ignore`** - recorded in the ledger as `skipped`, nothing else happens.

@@ -62,6 +62,10 @@ def build_ledger_item(
     }
     if workflow_execution_arn:
         item["workflow_execution_arn"] = workflow_execution_arn
+    if finding.get("rerouted_from_account_id"):
+        item["rerouted_from_account_id"] = finding["rerouted_from_account_id"]
+    if policy.get("mode_forced_by"):
+        item["mode_forced_by"] = policy["mode_forced_by"]
     return item
 
 
