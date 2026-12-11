@@ -17,6 +17,10 @@ follow [Semantic Versioning](https://semver.org/).
   rate-controlled runs of the playbook on every Windows node in the hub and
   member accounts, honours the circuit breaker and writes ledger items
   (`generator_id` `patch_now`).
+- `scripts/patch_now.py` lists, per account and region, Windows EC2
+  instances SSM does not manage (so not patched), with a total and a
+  `GITHUB_STEP_SUMMARY` table, on every run including dry runs. Exit code
+  unchanged.
 - Example policy `inspector-iis-cve-2026-105519` for the actively exploited
   IIS RCE CVE-2026-105519.
 

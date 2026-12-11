@@ -19,10 +19,17 @@ def _ssm(nodes):
     return ssm
 
 
-def _ec2(tagged=()):
+def _ec2(tagged=(), windows=()):
+    """tagged: do-not-remediate=true instances; windows: (id, state, name) Windows EC2 instances."""
+    def paginate(Filters):
+        if Filters[0]["Name"] == "platform":
+            instances = [{"InstanceId": i, "State": {"Name": s}, "Tags": [{"Key": "Name", "Value": n}]}
+                         for i, s, n in windows]
+        else:
+            instances = [{"InstanceId": i, "Tags": [{"Key": "do-not-remediate", "Value": "True"}]} for i in tagged]
+        return [{"Reservations": [{"Instances": instances}]}]
     ec2 = MagicMock()
-    ec2.get_paginator.return_value.paginate.return_value = [{"Reservations": [{"Instances": [
-        {"InstanceId": i, "Tags": [{"Key": "do-not-remediate", "Value": "True"}]} for i in tagged]}]}]
+    ec2.get_paginator.return_value.paginate.side_effect = paginate
     return ec2
 
 
@@ -36,6 +43,7 @@ def _session(region, ssm, ec2, sts=None):
 def env(load_module, monkeypatch):
     module = load_module(SCRIPT)
     monkeypatch.delenv("GITHUB_RUN_ID", raising=False)
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
     hub_ssm = _ssm([_node("i-0aaaaaaaaaaaaaaaa"), _node("i-0bbbbbbbbbbbbbbbb", ping="ConnectionLost"),
                     _node("i-0dddddddddddddddd", platform="Linux")])
     hub_ec2 = _ec2()
@@ -127,13 +135,58 @@ def test_tag_filter_is_not_combined_with_platform_filter(env):
 def test_do_not_remediate_and_hybrid_nodes_are_excluded(load_module):
     module = load_module(SCRIPT)
     ssm = _ssm([_node("i-0aaaaaaaaaaaaaaaa"), _node("i-0eeeeeeeeeeeeeeee"), _node("mi-0ffffffffffffffff")])
-    targets, notes = module.windows_nodes(ssm, _ec2(tagged=["i-0eeeeeeeeeeeeeeee"]), "")
+    targets, notes, unmanaged = module.windows_nodes(ssm, _ec2(tagged=["i-0eeeeeeeeeeeeeeee"]), "")
 
     assert targets == ["i-0aaaaaaaaaaaaaaaa"]
     assert dict(notes) == {
         "tagged do-not-remediate=true": ["i-0eeeeeeeeeeeeeeee"],
         "hybrid, do-not-remediate not checkable": ["mi-0ffffffffffffffff"],
     }
+    assert unmanaged == []
+
+
+def test_windows_ec2_unknown_to_ssm_is_reported_and_known_nodes_are_not(load_module):
+    module = load_module(SCRIPT)
+    ssm = _ssm([_node("i-0aaaaaaaaaaaaaaaa"), _node("i-0bbbbbbbbbbbbbbbb", ping="ConnectionLost"),
+                _node("mi-0ffffffffffffffff")])
+    ec2 = _ec2(windows=[("i-0aaaaaaaaaaaaaaaa", "running", "web1"), ("i-0bbbbbbbbbbbbbbbb", "running", "web2"),
+                        ("i-0eeeeeeeeeeeeeeee", "stopped", "iis-old")])
+
+    _, _, unmanaged = module.windows_nodes(ssm, ec2, "PatchGroup=iis")
+
+    # Online and offline SSM nodes are both known; the hybrid mi- node has no EC2 side.
+    assert unmanaged == [("i-0eeeeeeeeeeeeeeee", "stopped", "iis-old")]
+    filters = ec2.get_paginator.return_value.paginate.call_args.kwargs["Filters"]
+    assert {"Name": "platform", "Values": ["windows"]} in filters
+    assert {"Name": "tag:PatchGroup", "Values": ["iis"]} in filters
+
+
+@pytest.mark.parametrize("dry_run", [True, False])
+def test_unmanaged_windows_ec2_is_reported_with_step_summary(env, monkeypatch, tmp_path, capsys, dry_run):
+    module, session, sts, hub_ssm, _, _, _ = env
+    hub_ec2 = _ec2(windows=[("i-0eeeeeeeeeeeeeeee", "running", "iis|edge")])
+    session.client.side_effect = lambda name, **_: {"sts": sts, "ssm": hub_ssm, "ec2": hub_ec2}[name]
+    summary = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+
+    rows, failed = module.run(module.parse_args(["--dry-run"] if dry_run else []), session)
+
+    out = capsys.readouterr().out
+    assert f"{HUB} us-gov-west-1: WINDOWS EC2 NOT MANAGED BY SSM (not patched): 1" in out
+    assert "Windows EC2 not managed by SSM (not patched): 1" in out
+    assert "i-0eeeeeeeeeeeeeeee" in out and "running" in out
+    assert f"| {HUB} | us-gov-west-1 | i-0eeeeeeeeeeeeeeee | running | iis\\|edge |" in summary.read_text()
+    assert not failed  # unmanaged instances don't change the exit code
+
+
+def test_no_step_summary_without_the_env_var(env, monkeypatch):
+    module, session, *_ = env
+    opened = MagicMock()
+    monkeypatch.setattr(module, "open", opened, raising=False)
+
+    module.run(module.parse_args(["--dry-run"]), session)
+
+    opened.assert_not_called()
 
 
 def test_each_started_execution_gets_a_ledger_item(env):
