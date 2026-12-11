@@ -234,3 +234,57 @@ def test_empty_provider_types_are_not_replaced_by_top_level_types():
 def test_malformed_provider_fields_are_rejected(provider):
     with pytest.raises(asff.MalformedFindingError):
         asff.normalize({**BASE_FINDING, "FindingProviderFields": provider})
+
+
+MEMBER_INSTANCE = "arn:aws:ec2:us-east-1:222222222222:instance/i-0abc1234def567890"
+
+
+def wiz_bridge_finding(**overrides):
+    finding = {
+        **BASE_FINDING,
+        "ProductArn": "arn:aws:securityhub:us-east-1:111111111111:product/111111111111/default",
+        "GeneratorId": "wiz/IIS CVE",
+        "AwsAccountId": "111111111111",
+        "Resources": [{"Type": "AwsEc2Instance", "Id": MEMBER_INSTANCE, "Region": "us-east-1"}],
+        "Vulnerabilities": [{"Id": "CVE-2026-105519"}],
+    }
+    finding.update(overrides)
+    return finding
+
+
+def test_wiz_bridge_finding_routes_to_the_instance_account():
+    normalized = asff.normalize(wiz_bridge_finding())
+
+    assert normalized["account_id"] == "222222222222"
+    assert normalized["resource_arn"] == MEMBER_INSTANCE
+    assert normalized["vulnerability_id"] == "CVE-2026-105519"
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"ProductArn": "arn:aws:securityhub:us-east-1::product/aws/inspector"},
+        {"ProductArn": "arn:aws:securityhub:us-east-1:333333333333:product/333333333333/default"},
+        {"ProductArn": "arn:aws:securityhub:us-east-1:111111111111:product/111111111111/other"},
+        {"GeneratorId": "inspector/cve"},
+        {"Resources": [{"Type": "Other", "Id": MEMBER_INSTANCE}]},
+        {"Resources": [{"Type": "AwsEc2Instance", "Id": MEMBER_INSTANCE.replace("arn:aws:", "arn:aws-us-gov:")}]},
+        {"Resources": [{"Type": "AwsEc2Instance", "Id": MEMBER_INSTANCE.replace("us-east-1", "us-west-2")}]},
+        {"Resources": [{"Type": "AwsEc2Instance", "Id": MEMBER_INSTANCE + "/x"}]},
+        {"Resources": [{"Type": "AwsEc2Instance", "Id": "arn:aws:ec2:us-east-1:2222:instance/i-0abc1234def567890"}]},
+        {"Region": "us-west-2"},
+    ],
+)
+def test_other_findings_keep_aws_account_id(overrides):
+    assert asff.normalize(wiz_bridge_finding(**overrides))["account_id"] == "111111111111"
+
+
+def test_inspector_finding_keeps_aws_account_id():
+    inspector = {
+        **BASE_FINDING,
+        "ProductArn": "arn:aws:securityhub:us-east-1::product/aws/inspector",
+        "GeneratorId": "AWSInspector",
+        "AwsAccountId": "222222222222",
+        "Resources": [{"Type": "AwsEc2Instance", "Id": "arn:aws:ec2:us-east-1:333333333333:i-0abc1234def567890"}],
+    }
+    assert asff.normalize(inspector)["account_id"] == "222222222222"

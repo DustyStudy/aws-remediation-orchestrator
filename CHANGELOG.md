@@ -35,11 +35,17 @@ follow [Semantic Versioning](https://semver.org/).
 - `execute_remediation` records a `PatchWindowsInstance` run still going at
   its poll deadline as `executed` (status says still running), not `failed`.
 - `modules/wiz-finding-bridge`: when the value at `resource_id_field_path`
-  is an EC2 instance ARN in the bridge's own account and region (or a bare
-  instance id with the new region and account paths), the imported
-  resource is now `AwsEc2Instance` instead of `Other`. Instances in other
-  accounts or regions stay `Other`: a default-product import can only use
-  the caller's `AwsAccountId`, which is where the orchestrator runs.
+  is an EC2 instance ARN in the bridge's region (or a bare instance id with
+  the new region and account paths), the imported resource is now
+  `AwsEc2Instance` instead of `Other`. Instances in other regions stay
+  `Other`.
+- `asff.normalize` routes a Wiz bridge finding (this account's default
+  product, `wiz/` generator, `AwsEc2Instance` with a strict instance ARN in
+  the finding's partition and region) to the instance's account instead of
+  `AwsAccountId`, which a default-product import must set to the importer.
+  Accounts not onboarded are still blocked. Anyone allowed
+  `BatchImportFindings` in the hub can now request remediation of a member
+  instance; keep such policies `approval_required`.
 
 ## [2.2.0] - 2026-12-01
 

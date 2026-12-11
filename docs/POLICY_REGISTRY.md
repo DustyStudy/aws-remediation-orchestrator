@@ -81,10 +81,9 @@ wiz-iis-cve-2026-105519 = {
 `product` keeps Inspector findings for the same CVE on their own rule. The
 bridge imports through `BatchImportFindings`, so anyone in that account
 allowed to call it can also import a finding this rule matches; keep it at
-`approval_required` unless that permission is locked down. The bridge only
-emits `AwsEc2Instance` for an instance in its own account and region (see
-the module README), so this rule never fires for member-account instances
-that reach it through the webhook.
+`approval_required` unless that permission is locked down. In org mode the
+playbook runs in the instance's account (see `docs/ORG_MODE.md`), so this
+also lets that permission request patching of member instances.
 
 ## Modes
 

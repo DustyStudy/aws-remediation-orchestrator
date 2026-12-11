@@ -186,11 +186,13 @@ def _ec2_resource(payload, resource_id):
     """An AwsEc2Instance resource when resource_id is an instance ARN, or a
     bare instance id whose region and account resolve; otherwise None.
 
-    shortcut: BatchImportFindings with the default product ARN only accepts
-    AwsAccountId equal to the calling account, and the orchestrator runs a
-    playbook in AwsAccountId and this region. An instance in another account
-    or region stays an "Other" resource so nothing acts on the wrong one; use
-    Wiz's native Security Hub integration to cover member accounts.
+    BatchImportFindings with the default product ARN only accepts AwsAccountId
+    equal to the calling account, so AwsAccountId stays this account and
+    asff.normalize routes a "wiz/" finding to the account in this ARN.
+
+    shortcut: the orchestrator runs playbooks only in its own region, so an
+    instance in another region stays an "Other" resource; drop this once
+    execution can target the instance's region.
     """
     match = _INSTANCE_ARN.fullmatch(resource_id)
     if match:
@@ -207,11 +209,8 @@ def _ec2_resource(payload, resource_id):
         instance_id = resource_id
     else:
         return None
-    if account != ACCOUNT_ID or region != REGION:
-        logger.warning(
-            "EC2 instance %s is in %s/%s, not this bridge's account/region - kept as Other",
-            instance_id, account, region,
-        )
+    if region != REGION:
+        logger.warning("EC2 instance %s is in %s, not this bridge's region - kept as Other", instance_id, region)
         return None
     arn = f"arn:{PARTITION}:ec2:{region}:{account}:instance/{instance_id}"
     return {"Type": "AwsEc2Instance", "Id": arn, "Region": region}

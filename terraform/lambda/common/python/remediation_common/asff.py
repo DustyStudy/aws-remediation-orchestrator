@@ -7,8 +7,10 @@ lets one state machine handle any of them.
 """
 from __future__ import annotations
 
+import re
 from typing import Any
 
+_INSTANCE_ARN = re.compile(r"arn:([a-z-]+):ec2:([a-z0-9-]+):(\d{12}):instance/i-[0-9a-f]{8,17}")
 
 class MalformedFindingError(ValueError):
     """Raised when a Security Hub finding is missing fields we require."""
@@ -75,7 +77,7 @@ def normalize(finding: dict[str, Any]) -> dict[str, Any]:
         "severity_label": severity_label,
         "workflow_status": workflow_status,
         "record_state": record_state,
-        "account_id": aws_account_id,
+        "account_id": _wiz_bridge_instance_account(finding, primary_resource, region) or aws_account_id,
         "region": region,
         "resource_arn": _canonical_resource_arn(primary_resource.get("Id", "")),
         "resource_type": primary_resource.get("Type", "Other"),
@@ -165,6 +167,29 @@ def _canonical_resource_arn(arn: str) -> str:
         parts[5] = f"instance/{parts[5]}"
         return ":".join(parts)
     return arn
+
+
+def _wiz_bridge_instance_account(finding: dict[str, Any], resource: dict[str, Any], region: str) -> str:
+    """Account of the EC2 instance named by a wiz-finding-bridge finding, or "".
+
+    The bridge imports through its account's default product, which only
+    accepts AwsAccountId equal to the caller, so a Wiz finding about a member
+    instance arrives with the hub's AwsAccountId. Only that exact shape
+    (own default product, "wiz/" generator, a strict instance ARN in the
+    finding's partition and region) is routed to the instance's account;
+    check_guardrails still blocks accounts that aren't onboarded.
+    """
+    account = finding["AwsAccountId"]
+    partition = finding["ProductArn"].split(":")[1] if finding["ProductArn"].count(":") >= 5 else ""
+    own_default = f"arn:{partition}:securityhub:{region}:{account}:product/{account}/default"
+    if finding["ProductArn"] != own_default or not finding["GeneratorId"].startswith("wiz/"):
+        return ""
+    if resource.get("Type") != "AwsEc2Instance" or not isinstance(resource.get("Id"), str):
+        return ""
+    match = _INSTANCE_ARN.fullmatch(resource["Id"])
+    if not match or match.group(1) != partition or match.group(2) != region:
+        return ""
+    return match.group(3)
 
 
 def _vulnerability_id(vulnerabilities: list[dict[str, Any]]) -> str:

@@ -211,6 +211,14 @@ def test_instance_arn_passes_through(make_fn):
     assert finding["Resources"] == [{"Type": "AwsEc2Instance", "Id": INSTANCE_ARN, "Region": "us-east-1"}]
 
 
+def test_member_account_instance_keeps_caller_account(make_fn):
+    member_arn = "arn:aws:ec2:us-east-1:210987654321:instance/i-0abc1234def567890"
+    finding = _cve_finding(make_fn, {"resource": {"id": member_arn}})
+
+    assert finding["Resources"][0] == {"Type": "AwsEc2Instance", "Id": member_arn, "Region": "us-east-1"}
+    assert finding["AwsAccountId"] == "123456789012"
+
+
 @pytest.mark.parametrize(("partition", "region"), [("aws", "us-east-1"), ("aws-us-gov", "us-gov-west-1")])
 def test_instance_id_builds_arn_with_partition(make_fn, partition, region):
     finding = _cve_finding(
@@ -236,7 +244,6 @@ def test_instance_id_builds_arn_with_partition(make_fn, partition, region):
         {"id": "arn:aws:ec2:us-east-1:12345:instance/i-0abc1234def567890"},
         {"id": "arn:aws-cn:ec2:us-east-1:123456789012:instance/i-0abc1234def567890"},
         {"id": "arn:aws:ec2:us-west-2:123456789012:instance/i-0abc1234def567890"},
-        {"id": "arn:aws:ec2:us-east-1:210987654321:instance/i-0abc1234def567890"},
         {"id": "i-XYZ", "region": "us-east-1", "account": "123456789012"},
         {"id": "i-0abc1234def567890", "region": "us-east-1:evil", "account": "123456789012"},
         {"id": "i-0abc1234def567890", "region": "us-east-1", "account": "1234"},

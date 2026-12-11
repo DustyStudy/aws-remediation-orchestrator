@@ -146,15 +146,19 @@ Every value is checked against a strict pattern before it goes into the
 finding, since anyone holding the webhook URL can post a payload. A
 malformed value keeps the old `Other` resource.
 
-**Account and region limit.** `BatchImportFindings` with the default
-product ARN only accepts findings whose `AwsAccountId` is the calling
-account, and the orchestrator runs a playbook in the finding's
-`AwsAccountId` and its own region. So the bridge emits `AwsEc2Instance`
-only for an instance in its own account and region; an instance anywhere
-else stays `Other` and no instance playbook acts on it. In an org, Wiz's
-native Security Hub integration (if your tenant has it) imports findings
-into each member account with the CVE and resource already set, and is
-the better route there.
+**Accounts and regions.** `BatchImportFindings` with the default product
+ARN only accepts findings whose `AwsAccountId` is the calling account, so
+every bridge finding carries this account's id. For a `wiz/` finding from
+this account's default product with an `AwsEc2Instance` resource, the
+orchestrator instead acts in the account named in the instance ARN (org
+mode; accounts not in `org_member_account_ids` are blocked as
+`account_not_onboarded`). That means anyone allowed
+`securityhub:BatchImportFindings` in this account can request remediation
+of a member instance: keep Wiz policies `approval_required`. Playbooks run
+only in the orchestrator's region, so an instance in another region stays
+`Other` and no instance playbook acts on it. Wiz's native Security Hub
+integration, if your tenant has it, imports into each member account
+directly and needs none of this.
 
 A failed import is logged, and the SNS message says so. The delivery
 still gets a `200`, so Wiz doesn't retry into the same failure.

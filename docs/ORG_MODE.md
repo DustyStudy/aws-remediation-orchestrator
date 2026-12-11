@@ -110,5 +110,13 @@ publish approval or result emails or use the data key.
 - **Explicit account list.** Documents are shared by account ID, so a new
   account needs adding to `org_member_account_ids` and the roles applying
   there. Until then its findings are recorded as `account_not_onboarded`.
+- **Wiz bridge findings target member instances.** `modules/wiz-finding-bridge`
+  imports into the hub with the hub's `AwsAccountId`, so a `wiz/` finding
+  from the hub's own default product whose resource is an `AwsEc2Instance`
+  ARN in the hub's partition and region runs in that instance's account.
+  Anyone allowed `securityhub:BatchImportFindings` in the hub can therefore
+  request remediation in a member account. The controls are the approval
+  gate (keep Wiz policies `approval_required`) and `org_member_account_ids`
+  (other accounts are `account_not_onboarded`).
 - **The management account** is best left out. Its findings are then
   logged and never acted on.

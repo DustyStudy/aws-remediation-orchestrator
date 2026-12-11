@@ -103,6 +103,24 @@ def test_hub_account_finding_uses_the_local_tagging_client(handler):
     assert result["guardrail_result"]["allowed"] is True
 
 
+def test_wiz_bridge_finding_for_an_instance_in_an_unlisted_account_is_blocked(handler):
+    from remediation_common import asff
+
+    wiz = asff.normalize({
+        "Id": "wiz/issue-1",
+        "ProductArn": "arn:aws:securityhub:us-east-1:111111111111:product/111111111111/default",
+        "Title": "IIS CVE",
+        "GeneratorId": "wiz/IIS CVE",
+        "AwsAccountId": "111111111111",
+        "Resources": [{"Type": "AwsEc2Instance", "Id": "arn:aws:ec2:us-east-1:333333333333:instance/i-0abc1234def567890"}],
+    })
+
+    result = handler.handler({"finding": wiz, "policy": POLICY}, Context())
+
+    assert result["guardrail_result"] == {"allowed": False, "reason": "account_not_onboarded"}
+    handler._sts.assume_role.assert_not_called()
+
+
 def test_account_that_is_not_onboarded_is_blocked_without_spending_rate_limit(handler):
     result = handler.handler({"finding": finding("333333333333"), "policy": POLICY}, Context())
 
