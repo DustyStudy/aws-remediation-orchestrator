@@ -6,6 +6,26 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- `PatchWindowsInstance` playbook: checks the node is SSM-managed, online
+  and Windows, then installs the given KBs (`AWS-InstallWindowsUpdates`) or
+  runs the patch baseline (`AWS-RunPatchBaseline`). Own least-privilege role
+  `<prefix>-patch-automation-role`, shared to member accounts like the
+  other playbooks.
+- "Patch now": `.github/workflows/patch-now.yml` (manual, OIDC, `patch-now`
+  environment, dry run by default) runs `scripts/patch_now.py`, which starts
+  rate-controlled runs of the playbook on every Windows node in the hub and
+  member accounts, honours the circuit breaker and writes ledger items
+  (`generator_id` `patch_now`).
+- Example policy `inspector-iis-cve-2026-105519` for the actively exploited
+  IIS RCE CVE-2026-105519.
+
+### Changed
+- `modules/playbook-roles`: `hub.patch_now_role_arn` (optional) is also
+  trusted by the member execution role, which may now pass the patch role
+  and call `ssm:DescribeInstanceInformation`. Apply the module in each member
+  account before the hub. New root variable `patch_now_role_arn`.
+
 ## [2.2.0] - 2026-12-01
 
 Upgrade notes: drain executions waiting for approval before applying (an

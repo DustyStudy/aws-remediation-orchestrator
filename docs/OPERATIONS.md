@@ -119,6 +119,47 @@ active-finding limit.
 8. State machine logs no longer include execution data; use execution history
    for inputs and outputs.
 
+## Patch now
+
+Emergency, out-of-band patching of every SSM-managed Windows node in this
+account and the member accounts, for example CVE-2026-105519 (IIS RCE).
+
+1. Actions > **Patch now** > Run workflow. Leave **dry_run** on. The job
+   waits for a reviewer on the `patch-now` environment, then lists, per
+   account and region, the nodes each run would patch and any offline
+   Windows nodes it skips. Nothing starts.
+2. Run it again with **dry_run** off. The summary lists one SSM Automation
+   execution ID per account, region and 50 nodes; follow them in Systems
+   Manager > Automation. Each start is also a ledger item (`policy_id`
+   `patch_now`, status `InProgress`), so it appears in the evidence export.
+
+- **KB vs baseline.** Give the fix's KB IDs (`KB5070001,KB5070002`) for an
+  out-of-band update: the default Windows patch baseline approves updates
+  only after 7 days, so `AWS-RunPatchBaseline` skips it. Without KB IDs the
+  baseline runs. The per-finding policy passes no KB IDs, so for it add the
+  KB to the baseline's approved patches.
+- **Waves.** `max_concurrency` (default `10%`) is the wave size, and
+  `max_errors` (default `10%`) stops a run once that many nodes fail. Use
+  `target_tag` (`Key=Value`) to patch a canary group first.
+- **Reboots.** `RebootIfNeeded` restarts the node when the update needs it,
+  and IIS is down until it is back. `NoReboot` leaves the fix pending, and
+  the node stays vulnerable until its next reboot.
+- **Not covered:** servers SSM does not manage, nodes not `Online`, and
+  regions without this deployment's shared document.
+- The run refuses while the circuit breaker (`/<prefix>/paused`) is `true`.
+
+Setup: repository variables `PATCH_NOW_ROLE_ARN`, `AWS_REGION` (the hub
+region), `PATCH_NOW_ACCOUNTS` (comma-separated member account IDs) and
+optionally `NAME_PREFIX`; a `patch-now` environment with required reviewers.
+The OIDC role, in the hub account, needs `ssm:GetParameter` on the circuit
+breaker and `kms:Decrypt` on the data key, `dynamodb:PutItem` on the ledger
+table (and the data key for it), `ssm:DescribeInstanceInformation`,
+`ssm:StartAutomationExecution` on the `PatchWindowsInstance` document and
+`automation-execution/*`, `iam:PassRole` on the patch automation role, and
+`sts:AssumeRole` on each member's `<prefix>-member-execution-role`. Set the
+hub's `patch_now_role_arn` to it and reapply `modules/playbook-roles` in the
+members so their execution role trusts it.
+
 ## Verification
 
 ```sh

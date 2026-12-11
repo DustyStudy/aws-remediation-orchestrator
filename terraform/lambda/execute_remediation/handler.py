@@ -115,6 +115,12 @@ def _document_parameters(finding: dict[str, Any], document_name: str) -> dict[st
             "AccountId": [finding["account_id"]],
             "UserName": [finding.get("principal_user_name") or "unspecified"],
         }
+    if document_name.endswith("PatchWindowsInstance"):
+        # Takes an instance ID, which is what a rate-controlled run passes.
+        return {
+            "InstanceId": [finding["resource_arn"].rsplit("/", 1)[-1]],
+            "FindingId": [finding["finding_id"]],
+        }
     if document_name.endswith("RevokeRoleSessions"):
         return {
             **base,

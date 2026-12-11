@@ -279,6 +279,50 @@ resource "aws_iam_role_policy" "revoke_sessions_automation" {
   })
 }
 
+# --- Windows emergency patching ---------------------------------------------
+
+resource "aws_iam_role" "patch_automation" {
+  name               = "${local.name_prefix}-patch-automation-role"
+  assume_role_policy = local.ssm_assume_role_policy
+  tags               = var.tags
+}
+
+resource "aws_iam_role_policy" "patch_automation" {
+  name = "${local.name_prefix}-patch-automation-policy"
+  role = aws_iam_role.patch_automation.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = concat([
+      {
+        # Only the two AWS-owned patching documents, on this account's
+        # instances. The instance isn't known until the automation runs.
+        Effect = "Allow"
+        Action = ["ssm:SendCommand"]
+        Resource = [
+          "${local.arn_prefix}:ssm:${local.region}::document/AWS-RunPatchBaseline",
+          "${local.arn_prefix}:ssm:${local.region}::document/AWS-InstallWindowsUpdates",
+          "${local.arn_prefix}:ec2:${local.region}:${local.account_id}:instance/*",
+          "${local.arn_prefix}:ssm:${local.region}:${local.account_id}:managed-instance/*",
+        ]
+      },
+      {
+        # aws:runCommand polls the command it sent; the assert steps read
+        # the node's platform and ping status. None support resource-level
+        # permissions.
+        Effect = "Allow"
+        Action = [
+          "ssm:ListCommands",
+          "ssm:ListCommandInvocations",
+          "ssm:GetCommandInvocation",
+          "ssm:DescribeInstanceInformation",
+        ]
+        Resource = "*"
+      },
+    ], local.notify_statements)
+  })
+}
+
 # --- Org mode: roles the hub's Lambda functions assume -----------------------
 # Created only in member accounts (var.hub set). Each trusts one hub
 # function's role and nothing else. The trust names the hub account and
@@ -288,9 +332,11 @@ resource "aws_iam_role_policy" "revoke_sessions_automation" {
 locals {
   hub_account_id = var.hub == null ? "" : split(":", var.hub.execute_remediation_role_arn)[4]
 
+  # scripts/patch_now.py's role, if the hub sets one, may also start
+  # playbooks here.
   member_roles = var.hub == null ? {} : {
-    execution  = var.hub.execute_remediation_role_arn
-    guardrails = var.hub.check_guardrails_role_arn
+    execution  = compact([var.hub.execute_remediation_role_arn, var.hub.patch_now_role_arn])
+    guardrails = [var.hub.check_guardrails_role_arn]
   }
 }
 
@@ -354,10 +400,18 @@ resource "aws_iam_role_policy" "member_execution" {
           aws_iam_role.isolation_automation.arn,
           aws_iam_role.stale_keys_automation.arn,
           aws_iam_role.revoke_sessions_automation.arn,
+          aws_iam_role.patch_automation.arn,
         ]
         Condition = {
           StringEquals = { "iam:PassedToService" = "ssm.amazonaws.com" }
         }
+      },
+      {
+        # scripts/patch_now.py lists this account's Windows nodes to target.
+        # No resource-level support.
+        Effect   = "Allow"
+        Action   = ["ssm:DescribeInstanceInformation"]
+        Resource = "*"
       },
     ]
   })

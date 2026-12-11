@@ -49,6 +49,14 @@ def test_other_documents_get_only_the_base_parameters(handler):
     assert set(params) == {"ResourceArn", "FindingId"}
 
 
+def test_patch_windows_instance_gets_the_instance_id_not_the_arn(handler):
+    finding = {**FINDING, "resource_arn": "arn:aws-us-gov:ec2:us-gov-west-1:123456789012:instance/i-0abc1234def567890"}
+
+    params = handler._document_parameters(finding, "remediation-orchestrator-PatchWindowsInstance")
+
+    assert params == {"InstanceId": ["i-0abc1234def567890"], "FindingId": ["f-1"]}
+
+
 # --- org mode -----------------------------------------------------------
 
 HUB_ARN = "arn:aws:lambda:us-east-1:111111111111:function:remediation-orchestrator-execute-remediation"

@@ -46,6 +46,7 @@ output "playbook_document_names" {
     isolate_compromised_instance    = aws_ssm_document.isolate_compromised_instance.name
     deactivate_stale_access_keys    = aws_ssm_document.deactivate_stale_access_keys.name
     revoke_role_sessions            = aws_ssm_document.revoke_role_sessions.name
+    patch_windows_instance          = aws_ssm_document.patch_windows_instance.name
   }
   description = "SSM Automation document names of the playbooks this module owns, for a policy item's action_document."
 }
@@ -59,6 +60,7 @@ output "member_account_config" {
     hub = {
       execute_remediation_role_arn = aws_iam_role.execute_remediation.arn
       check_guardrails_role_arn    = aws_iam_role.check_guardrails.arn
+      patch_now_role_arn           = var.patch_now_role_arn
     }
   }
   description = "Inputs for modules/playbook-roles in a member account (org mode). Each key is that module's variable of the same name."

@@ -1,0 +1,100 @@
+name: Patch now
+
+# One-click emergency patching of every SSM-managed Windows node in the hub
+# and member accounts. Runs scripts/patch_now.py; see docs/OPERATIONS.md
+# "Patch now". Leave dry_run on for the first click.
+
+on:
+  workflow_dispatch:
+    inputs:
+      kb_ids:
+        description: "KB IDs to install, comma-separated (KB5070001). Empty: run the patch baseline, which skips updates under 7 days old."
+        required: false
+        default: ""
+      target_tag:
+        description: "Only nodes with this tag (Key=Value). Empty: every Windows node."
+        required: false
+        default: ""
+      regions:
+        description: "Comma-separated regions. Empty: vars.AWS_REGION."
+        required: false
+        default: ""
+      max_concurrency:
+        description: "Nodes patched at once per run (number or percent): the wave size."
+        required: false
+        default: "10%"
+      max_errors:
+        description: "Failures (number or percent) after which a run stops."
+        required: false
+        default: "10%"
+      reboot_option:
+        description: "RebootIfNeeded takes IIS down during the reboot. NoReboot leaves the fix pending until the next reboot."
+        type: choice
+        options: [RebootIfNeeded, NoReboot]
+        default: RebootIfNeeded
+      dry_run:
+        description: "List the nodes each run would patch and start nothing."
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: patch-now
+  cancel-in-progress: false
+
+jobs:
+  patch:
+    name: Patch Windows nodes
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Require a reviewer on this environment so one person can't start it alone.
+    environment: patch-now
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install --require-hashes -r requirements-dev.txt
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.PATCH_NOW_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: patch-now-${{ github.run_id }}
+
+      - name: Patch now
+        # Inputs reach the script through env, never interpolated into the shell.
+        env:
+          PATCH_NOW_ACCOUNTS: ${{ vars.PATCH_NOW_ACCOUNTS }}
+          NAME_PREFIX: ${{ vars.NAME_PREFIX || 'remediation-orchestrator' }}
+          KB_IDS: ${{ inputs.kb_ids }}
+          TARGET_TAG: ${{ inputs.target_tag }}
+          REGIONS: ${{ inputs.regions }}
+          MAX_CONCURRENCY: ${{ inputs.max_concurrency }}
+          MAX_ERRORS: ${{ inputs.max_errors }}
+          REBOOT_OPTION: ${{ inputs.reboot_option }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          args=(--kb-ids "$KB_IDS" --target-tag "$TARGET_TAG" --regions "$REGIONS"
+                --max-concurrency "$MAX_CONCURRENCY" --max-errors "$MAX_ERRORS"
+                --reboot-option "$REBOOT_OPTION")
+          if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
+          python scripts/patch_now.py "${args[@]}"

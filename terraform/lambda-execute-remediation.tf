@@ -18,6 +18,7 @@ locals {
     aws_ssm_document.isolate_compromised_instance.name,
     aws_ssm_document.deactivate_stale_access_keys.name,
     aws_ssm_document.revoke_role_sessions.name,
+    aws_ssm_document.patch_windows_instance.name,
   ]
 }
 
@@ -73,6 +74,7 @@ resource "aws_iam_role_policy" "execute_remediation" {
           module.playbook_roles.role_arns["isolation_automation"],
           module.playbook_roles.role_arns["stale_keys_automation"],
           module.playbook_roles.role_arns["revoke_sessions_automation"],
+          module.playbook_roles.role_arns["patch_automation"],
         ]
         Condition = {
           StringEquals = { "iam:PassedToService" = "ssm.amazonaws.com" }
