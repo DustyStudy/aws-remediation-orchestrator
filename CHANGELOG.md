@@ -39,10 +39,15 @@ follow [Semantic Versioning](https://semver.org/).
   the new region and account paths), the imported resource is now
   `AwsEc2Instance` instead of `Other`. Instances in other regions stay
   `Other`.
-- `asff.normalize` routes a Wiz bridge finding (this account's default
-  product, `wiz/` generator, `AwsEc2Instance` with a strict instance ARN in
-  the finding's partition and region) to the instance's account instead of
-  `AwsAccountId`, which a default-product import must set to the importer.
+- `asff.normalize` raises `MalformedFindingError` for a non-string
+  `Resources[0].Id` instead of an `AttributeError`.
+- `asff.normalize` routes a Wiz bridge finding to the instance's account
+  instead of `AwsAccountId`, which a default-product import must set to the
+  importer. It does so only when `AwsAccountId` and the default product are
+  both the hub's own account (`normalize_finding` and `record_timeout` pass
+  it from their function ARN), the generator is `wiz/`, and the resource is
+  `AwsEc2Instance` with a strict instance ARN in the finding's partition and
+  region. A member account's own import cannot target another member.
   Accounts not onboarded are still blocked. Anyone allowed
   `BatchImportFindings` in the hub can now request remediation of a member
   instance; keep such policies `approval_required`.

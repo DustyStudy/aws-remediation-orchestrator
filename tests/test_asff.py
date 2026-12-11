@@ -252,12 +252,34 @@ def wiz_bridge_finding(**overrides):
     return finding
 
 
-def test_wiz_bridge_finding_routes_to_the_instance_account():
-    normalized = asff.normalize(wiz_bridge_finding())
+HUB = "111111111111"
+
+
+def test_hub_imported_wiz_bridge_finding_routes_to_the_instance_account():
+    normalized = asff.normalize(wiz_bridge_finding(), HUB)
 
     assert normalized["account_id"] == "222222222222"
     assert normalized["resource_arn"] == MEMBER_INSTANCE
     assert normalized["vulnerability_id"] == "CVE-2026-105519"
+
+
+def test_without_a_hub_account_nothing_is_rerouted():
+    assert asff.normalize(wiz_bridge_finding())["account_id"] == HUB
+
+
+def test_member_imported_wiz_finding_cannot_target_another_member():
+    member_import = wiz_bridge_finding(
+        AwsAccountId="333333333333",
+        ProductArn="arn:aws:securityhub:us-east-1:333333333333:product/333333333333/default",
+    )
+
+    assert asff.normalize(member_import, HUB)["account_id"] == "333333333333"
+
+
+@pytest.mark.parametrize("resource_id", [7, None, ["arn"], {"a": 1}])
+def test_non_string_resource_id_is_malformed(resource_id):
+    with pytest.raises(asff.MalformedFindingError):
+        asff.normalize({**BASE_FINDING, "Resources": [{"Type": "AwsEc2Instance", "Id": resource_id}]})
 
 
 @pytest.mark.parametrize(
@@ -276,7 +298,7 @@ def test_wiz_bridge_finding_routes_to_the_instance_account():
     ],
 )
 def test_other_findings_keep_aws_account_id(overrides):
-    assert asff.normalize(wiz_bridge_finding(**overrides))["account_id"] == "111111111111"
+    assert asff.normalize(wiz_bridge_finding(**overrides), HUB)["account_id"] == HUB
 
 
 def test_inspector_finding_keeps_aws_account_id():
@@ -287,4 +309,4 @@ def test_inspector_finding_keeps_aws_account_id():
         "AwsAccountId": "222222222222",
         "Resources": [{"Type": "AwsEc2Instance", "Id": "arn:aws:ec2:us-east-1:333333333333:i-0abc1234def567890"}],
     }
-    assert asff.normalize(inspector)["account_id"] == "222222222222"
+    assert asff.normalize(inspector, HUB)["account_id"] == "222222222222"

@@ -16,12 +16,15 @@ class MalformedFindingError(ValueError):
     """Raised when a Security Hub finding is missing fields we require."""
 
 
-def normalize(finding: dict[str, Any]) -> dict[str, Any]:
+def normalize(finding: dict[str, Any], hub_account_id: str | None = None) -> dict[str, Any]:
     """Reduce a raw ASFF finding to the fields the state machine needs.
 
     Deliberately narrow: this is not a general-purpose ASFF parser, it's the
     subset of fields the policy registry, guardrails, and ledger actually
     key on. Extend it as new policies need more signal.
+
+    ``hub_account_id`` is the orchestrator's own account; without it no Wiz
+    bridge finding is rerouted to its instance's account.
     """
     if not isinstance(finding, dict):
         raise MalformedFindingError("finding must be an object")
@@ -65,6 +68,8 @@ def normalize(finding: dict[str, Any]) -> dict[str, Any]:
         raise MalformedFindingError(f"finding missing required field: {exc}") from exc
 
     primary_resource = resources[0] if resources else {}
+    if not isinstance(primary_resource.get("Id", ""), str):
+        raise MalformedFindingError("invalid Resources[0].Id")
 
     return {
         "finding_id": finding_id,
@@ -77,7 +82,8 @@ def normalize(finding: dict[str, Any]) -> dict[str, Any]:
         "severity_label": severity_label,
         "workflow_status": workflow_status,
         "record_state": record_state,
-        "account_id": _wiz_bridge_instance_account(finding, primary_resource, region) or aws_account_id,
+        "account_id": _wiz_bridge_instance_account(finding, primary_resource, region, hub_account_id)
+        or aws_account_id,
         "region": region,
         "resource_arn": _canonical_resource_arn(primary_resource.get("Id", "")),
         "resource_type": primary_resource.get("Type", "Other"),
@@ -169,22 +175,28 @@ def _canonical_resource_arn(arn: str) -> str:
     return arn
 
 
-def _wiz_bridge_instance_account(finding: dict[str, Any], resource: dict[str, Any], region: str) -> str:
+def _wiz_bridge_instance_account(
+    finding: dict[str, Any], resource: dict[str, Any], region: str, hub_account_id: str | None
+) -> str:
     """Account of the EC2 instance named by a wiz-finding-bridge finding, or "".
 
-    The bridge imports through its account's default product, which only
-    accepts AwsAccountId equal to the caller, so a Wiz finding about a member
+    The bridge imports through the hub's default product, which only accepts
+    AwsAccountId equal to the caller, so a Wiz finding about a member
     instance arrives with the hub's AwsAccountId. Only that exact shape
-    (own default product, "wiz/" generator, a strict instance ARN in the
-    finding's partition and region) is routed to the instance's account;
-    check_guardrails still blocks accounts that aren't onboarded.
+    (hub's AwsAccountId and default product, "wiz/" generator, a strict
+    instance ARN in the finding's partition and region) is routed to the
+    instance's account. Requiring the hub keeps a member's self-imported
+    finding from targeting another member; check_guardrails still blocks
+    accounts that aren't onboarded.
     """
     account = finding["AwsAccountId"]
+    if not hub_account_id or account != hub_account_id:
+        return ""
     partition = finding["ProductArn"].split(":")[1] if finding["ProductArn"].count(":") >= 5 else ""
     own_default = f"arn:{partition}:securityhub:{region}:{account}:product/{account}/default"
     if finding["ProductArn"] != own_default or not finding["GeneratorId"].startswith("wiz/"):
         return ""
-    if resource.get("Type") != "AwsEc2Instance" or not isinstance(resource.get("Id"), str):
+    if resource.get("Type") != "AwsEc2Instance":
         return ""
     match = _INSTANCE_ARN.fullmatch(resource["Id"])
     if not match or match.group(1) != partition or match.group(2) != region:

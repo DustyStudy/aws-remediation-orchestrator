@@ -113,7 +113,8 @@ def test_wiz_bridge_finding_for_an_instance_in_an_unlisted_account_is_blocked(ha
         "GeneratorId": "wiz/IIS CVE",
         "AwsAccountId": "111111111111",
         "Resources": [{"Type": "AwsEc2Instance", "Id": "arn:aws:ec2:us-east-1:333333333333:instance/i-0abc1234def567890"}],
-    })
+    }, "111111111111")
+    assert wiz["account_id"] == "333333333333"
 
     result = handler.handler({"finding": wiz, "policy": POLICY}, Context())
 
