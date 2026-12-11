@@ -71,15 +71,21 @@ def parse_args(argv=None):
 
 
 def windows_nodes(ssm, ec2, target_tag):
-    """Return (online targets, skipped notes) for SSM-managed Windows nodes."""
+    """Return (online targets, skipped notes, unmanaged) for Windows nodes.
+
+    unmanaged lists (instance ID, state, Name tag) of Windows EC2 instances
+    SSM does not know at all, so nothing here can patch them.
+    """
     # PlatformTypes can't be combined with tag filters, so filter locally.
-    kwargs = {}
+    kwargs, ec2_tag = {}, []
     if target_tag:
         key, value = target_tag.split("=", 1)
         kwargs["Filters"] = [{"Key": f"tag:{key}", "Values": [value]}]
-    online, offline = [], []
+        ec2_tag = [{"Name": f"tag:{key}", "Values": [value]}]
+    online, offline, known = [], [], set()
     for page in ssm.get_paginator("describe_instance_information").paginate(**kwargs):
         for node in page["InstanceInformationList"]:
+            known.add(node["InstanceId"])
             if node.get("PlatformType") == "Windows":
                 (online if node.get("PingStatus") == "Online" else offline).append(node["InstanceId"])
 
@@ -93,6 +99,18 @@ def windows_nodes(ssm, ec2, target_tag):
                        for t in instance.get("Tags", [])):
                     denied.add(instance["InstanceId"])
 
+    # Separate pass: the denylist check above must not depend on EC2's platform field.
+    unmanaged = []
+    pages = ec2.get_paginator("describe_instances").paginate(Filters=[
+        {"Name": "platform", "Values": ["windows"]},
+        {"Name": "instance-state-name", "Values": ["pending", "running", "stopping", "stopped"]}, *ec2_tag])
+    for page in pages:
+        for reservation in page["Reservations"]:
+            for instance in reservation["Instances"]:
+                if instance["InstanceId"] not in known:
+                    name = next((t.get("Value", "") for t in instance.get("Tags", []) if t["Key"] == "Name"), "")
+                    unmanaged.append((instance["InstanceId"], instance["State"]["Name"], name))
+
     # Hybrid (mi-) nodes have no EC2 tags to check do-not-remediate on.
     hybrid = [i for i in online if not i.startswith("i-")]
     excluded = [i for i in online if i in denied]
@@ -100,7 +118,7 @@ def windows_nodes(ssm, ec2, target_tag):
     notes = [(label, ids) for label, ids in (
         ("offline", offline), (f"tagged {guardrails.DENYLIST_TAG_KEY}=true", excluded),
         ("hybrid, do-not-remediate not checkable", hybrid)) if ids]
-    return targets, notes
+    return targets, notes, sorted(unmanaged)
 
 
 def clients(session, sts, partition, own_account, account, region, prefix):
@@ -144,7 +162,7 @@ def run(args, session=None):
     if args.kb_ids:
         parameters["KbIds"] = [args.kb_ids]
 
-    rows, failed, stopped = [], False, False
+    rows, unmanaged, failed, stopped = [], [], False, False
     for account in accounts:
         for region in regions:
             if stopped:
@@ -157,9 +175,14 @@ def run(args, session=None):
             role = f"arn:{partition}:iam::{account}:role/{prefix}-patch-automation-role"
             try:
                 ssm, ec2 = clients(session, sts, partition, own_account, account, region, prefix)
-                targets, notes = windows_nodes(ssm, ec2, args.target_tag)
+                targets, notes, lost = windows_nodes(ssm, ec2, args.target_tag)
                 for label, ids in notes:
                     print(f"{account} {region}: skipping {len(ids)} node(s), {label}: {', '.join(ids)}")
+                if lost:
+                    print(f"{account} {region}: WINDOWS EC2 NOT MANAGED BY SSM (not patched): {len(lost)}")
+                    for instance_id, state, name in lost:
+                        print(f"  {instance_id:<21}{state:<10}{name}")
+                    unmanaged += [(account, region, *i) for i in lost]
                 if not targets:
                     rows.append((account, region, 0, "no Windows nodes to patch"))
             except Exception as exc:  # keep patching the other accounts; exit non-zero at the end
@@ -229,6 +252,15 @@ def run(args, session=None):
     print(f"{'account':<14}{'region':<16}{'nodes':<7}execution")
     for account, region, count, result in rows:
         print(f"{account:<14}{region:<16}{count!s:<7}{result}")
+    print(f"Windows EC2 not managed by SSM (not patched): {len(unmanaged)}"
+          + (", listed per account and region above" if unmanaged else ""))
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+            summary.write(f"### Windows EC2 not managed by SSM (not patched): {len(unmanaged)}\n\n")
+            if unmanaged:
+                summary.write("| account | region | instance | state | name |\n|---|---|---|---|---|\n")
+                # Name tags are free text; keep a | in one from breaking the table.
+                summary.writelines("| " + " | ".join(v.replace("|", "\\|") for v in row) + " |\n" for row in unmanaged)
     return rows, failed
 
 

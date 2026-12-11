@@ -146,6 +146,19 @@ account and the member accounts, for example CVE-2026-105519 (IIS RCE).
   the node stays vulnerable until its next reboot.
 - **Not covered:** servers SSM does not manage, nodes not `Online`, and
   regions without this deployment's shared document.
+- **Unmanaged report.** Every run, dry run included, lists per account and
+  region the Windows EC2 instances (pending, running, stopping or stopped)
+  that SSM does not know at all, under `WINDOWS EC2 NOT MANAGED BY SSM (not
+  patched)`, with the total in the summary and a table on the workflow run
+  page. These were not patched; the exit code does not change. With
+  `target_tag` set, only instances with that tag are listed. To bring them
+  under SSM: turn on Default Host Management Configuration (Systems Manager
+  > Quick Setup), give private subnets VPC endpoints for `ssm`,
+  `ssmmessages` and `ec2messages`, install the agent with your usual
+  tooling where it is missing, and run `AWSSupport-TroubleshootManagedInstance`
+  on any that still don't register. Until then, the
+  `IsolateCompromisedInstance` playbook works on them: it uses EC2 APIs, not
+  the agent.
 - The run refuses while the circuit breaker (`/<prefix>/paused`) is `true`,
   and checks it again before every start: tripping it mid-run stops the
   remaining starts, which the summary lists as not started. As in the
