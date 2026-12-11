@@ -66,7 +66,10 @@ Env vars:
                                 and account, needed only when the value at
                                 RESOURCE_ID_FIELD_PATH is a bare i-... id
                                 rather than an instance ARN.
-  ACCOUNT_ID                 - this account; the imported finding's
+  EC2_TARGET_ACCOUNT_IDS     - comma-separated accounts whose instances may
+                                be named as AwsEc2Instance (list this one
+                                too). Empty (the default): always "Other".
+  ACCOUNT_ID                - this account; the imported finding's
                                 AwsAccountId and ProductArn owner
 """
 
@@ -101,6 +104,7 @@ ID_FIELD_PATH = os.environ.get("ID_FIELD_PATH", "id")
 VULNERABILITY_ID_FIELD_PATH = os.environ.get("VULNERABILITY_ID_FIELD_PATH", "")
 RESOURCE_REGION_FIELD_PATH = os.environ.get("RESOURCE_REGION_FIELD_PATH", "")
 RESOURCE_ACCOUNT_FIELD_PATH = os.environ.get("RESOURCE_ACCOUNT_FIELD_PATH", "")
+EC2_TARGET_ACCOUNT_IDS = {a for a in os.environ.get("EC2_TARGET_ACCOUNT_IDS", "").split(",") if a}
 ACCOUNT_ID = os.environ.get("ACCOUNT_ID", "")
 REGION = os.environ.get("AWS_REGION", "")
 PARTITION = os.environ.get("AWS_PARTITION", "aws")
@@ -123,11 +127,14 @@ _NON_SUBJECT_CHARS = re.compile(r"[^\x20-\x7e]+")
 
 # The payload is attacker-reachable if the URL secret leaks, so a value only
 # reaches Vulnerabilities or an instance ARN after a strict full match.
-_CVE = re.compile(r"CVE-\d{4}-\d{4,}")
-_INSTANCE_ID = re.compile(r"i-[0-9a-f]{8,17}")
-_REGION = re.compile(r"[a-z]{2}(-[a-z]+)+-\d{1,2}")
-_ACCOUNT = re.compile(r"\d{12}")
-_INSTANCE_ARN = re.compile(r"arn:([a-z-]+):ec2:([a-z0-9-]+):(\d{12}):instance/(i-[0-9a-f]{8,17})")
+# ASCII-only classes: \d would also accept other Unicode digits.
+_CVE = re.compile(r"CVE-[0-9]{4}-[0-9]{4,}")
+_INSTANCE_ID = re.compile(r"i-(?:[0-9a-f]{8}|[0-9a-f]{17})")
+_REGION = re.compile(r"[a-z]{2}(-[a-z]+)+-[0-9]{1,2}")
+_ACCOUNT = re.compile(r"[0-9]{12}")
+_INSTANCE_ARN = re.compile(
+    r"arn:([a-z-]+):ec2:([a-z0-9-]+):([0-9]{12}):instance/(i-(?:[0-9a-f]{8}|[0-9a-f]{17}))"
+)
 
 # Cached across warm Lambda invocations to avoid a Secrets Manager call
 # on every webhook delivery. The cache expires after a short TTL so a
@@ -188,7 +195,9 @@ def _ec2_resource(payload, resource_id):
 
     BatchImportFindings with the default product ARN only accepts AwsAccountId
     equal to the calling account, so AwsAccountId stays this account and
-    asff.normalize routes a "wiz/" finding to the account in this ARN.
+    asff.normalize routes a "wiz/" finding to the account in this ARN. The
+    webhook body is attacker-reachable if the URL secret leaks, so only
+    accounts listed in EC2_TARGET_ACCOUNT_IDS can be named.
 
     shortcut: the orchestrator runs playbooks only in its own region, so an
     instance in another region stays an "Other" resource; drop this once
@@ -211,6 +220,10 @@ def _ec2_resource(payload, resource_id):
         return None
     if region != REGION:
         logger.warning("EC2 instance %s is in %s, not this bridge's region - kept as Other", instance_id, region)
+        return None
+    if account not in EC2_TARGET_ACCOUNT_IDS:
+        logger.warning("EC2 instance %s is in account %s, not in EC2_TARGET_ACCOUNT_IDS - kept as Other",
+                       instance_id, account)
         return None
     arn = f"arn:{PARTITION}:ec2:{region}:{account}:instance/{instance_id}"
     return {"Type": "AwsEc2Instance", "Id": arn, "Region": region}

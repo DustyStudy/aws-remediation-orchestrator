@@ -73,6 +73,17 @@ variable "vulnerability_id_field_path" {
   default     = null
 }
 
+variable "ec2_target_account_ids" {
+  type        = list(string)
+  description = "Accounts whose EC2 instances a Wiz finding may name as an AwsEc2Instance resource, which the orchestrator then acts on in that account. List this account too if its instances are in scope. Empty (the default) keeps every resource as Other, so a leaked webhook URL can't aim a playbook at any instance."
+  default     = []
+
+  validation {
+    condition     = alltrue([for id in var.ec2_target_account_ids : can(regex("^[0-9]{12}$", id))])
+    error_message = "ec2_target_account_ids must be 12-digit AWS account IDs."
+  }
+}
+
 variable "resource_region_field_path" {
   type        = string
   description = "Dot-notation path to the EC2 instance's region. Needed only when resource_id_field_path resolves to a bare instance id (i-...) instead of an instance ARN. Null by default."

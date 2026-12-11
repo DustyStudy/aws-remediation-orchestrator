@@ -34,13 +34,16 @@ follow [Semantic Versioning](https://semver.org/).
   member account before the hub. New root variable `patch_now_role_arn`.
 - `execute_remediation` records a `PatchWindowsInstance` run still going at
   its poll deadline as `executed` (status says still running), not `failed`.
-- `modules/wiz-finding-bridge`: when the value at `resource_id_field_path`
-  is an EC2 instance ARN in the bridge's region (or a bare instance id with
-  the new region and account paths), the imported resource is now
-  `AwsEc2Instance` instead of `Other`. Instances in other regions stay
-  `Other`.
-- `asff.normalize` raises `MalformedFindingError` for a non-string
-  `Resources[0].Id` instead of an `AttributeError`.
+- `modules/wiz-finding-bridge`: new `ec2_target_account_ids` (default `[]`).
+  When the value at `resource_id_field_path` is an EC2 instance ARN (or a
+  bare instance id with the new region and account paths) in the bridge's
+  region and a listed account, the imported resource is `AwsEc2Instance`
+  instead of `Other`. With the default, nothing changes.
+- `asff.normalize` raises `MalformedFindingError` for a missing or
+  non-string `Resources[0].Id` instead of a `KeyError`/`AttributeError`.
+- `lookup_policy` runs an `auto` policy as `approval_required` for a
+  rerouted Wiz finding (`rerouted_from_account_id` set); the ledger records
+  `rerouted_from_account_id` and `mode_forced_by`.
 - `asff.normalize` routes a Wiz bridge finding to the instance's account
   instead of `AwsAccountId`, which a default-product import must set to the
   importer. It does so only when `AwsAccountId` and the default product are
@@ -49,8 +52,9 @@ follow [Semantic Versioning](https://semver.org/).
   `AwsEc2Instance` with a strict instance ARN in the finding's partition and
   region. A member account's own import cannot target another member.
   Accounts not onboarded are still blocked. Anyone allowed
-  `BatchImportFindings` in the hub can now request remediation of a member
-  instance; keep such policies `approval_required`.
+  `BatchImportFindings` in the hub, or holding the webhook URL, can request
+  remediation of an instance in a listed account, which always needs
+  approval.
 
 ## [2.2.0] - 2026-12-01
 

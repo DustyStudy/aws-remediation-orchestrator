@@ -259,8 +259,27 @@ def test_hub_imported_wiz_bridge_finding_routes_to_the_instance_account():
     normalized = asff.normalize(wiz_bridge_finding(), HUB)
 
     assert normalized["account_id"] == "222222222222"
+    assert normalized["rerouted_from_account_id"] == HUB
     assert normalized["resource_arn"] == MEMBER_INSTANCE
     assert normalized["vulnerability_id"] == "CVE-2026-105519"
+
+
+def test_hub_instance_is_not_marked_rerouted():
+    own = MEMBER_INSTANCE.replace("222222222222", HUB)
+    normalized = asff.normalize(wiz_bridge_finding(Resources=[{"Type": "AwsEc2Instance", "Id": own}]), HUB)
+
+    assert normalized["account_id"] == HUB
+    assert "rerouted_from_account_id" not in normalized
+
+
+def test_ec2_resource_without_id_is_malformed():
+    from remediation_common import batch
+
+    finding = wiz_bridge_finding(Resources=[{"Type": "AwsEc2Instance"}])
+    with pytest.raises(asff.MalformedFindingError):
+        asff.normalize(finding, HUB)
+    result = batch.normalize_event({"id": "e", "detail": {"findings": [finding]}}, HUB)
+    assert result[0]["guardrail_result"]["reason"] == "malformed_finding_or_empty_batch"
 
 
 def test_without_a_hub_account_nothing_is_rerouted():
@@ -295,6 +314,8 @@ def test_non_string_resource_id_is_malformed(resource_id):
         {"Resources": [{"Type": "AwsEc2Instance", "Id": MEMBER_INSTANCE + "/x"}]},
         {"Resources": [{"Type": "AwsEc2Instance", "Id": "arn:aws:ec2:us-east-1:2222:instance/i-0abc1234def567890"}]},
         {"Region": "us-west-2"},
+        {"Resources": [{"Type": "AwsEc2Instance", "Id": MEMBER_INSTANCE.replace("222222222222", "٢" * 12)}]},
+        {"Resources": [{"Type": "AwsEc2Instance", "Id": MEMBER_INSTANCE.replace("i-0abc1234def567890", "i-0abc1234def5")}]},
     ],
 )
 def test_other_findings_keep_aws_account_id(overrides):

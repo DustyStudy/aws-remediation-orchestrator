@@ -83,7 +83,10 @@ bridge imports through `BatchImportFindings`, so anyone in that account
 allowed to call it can also import a finding this rule matches; keep it at
 `approval_required` unless that permission is locked down. In org mode the
 playbook runs in the instance's account (see `docs/ORG_MODE.md`), so this
-also lets that permission request patching of member instances.
+also lets that permission request patching of member instances. For such a
+rerouted finding `lookup_policy` turns `auto` into `approval_required`
+anyway (the ledger records `mode_forced_by = "rerouted_finding"`);
+`dry_run` and `ignore` are unchanged.
 
 ## Modes
 

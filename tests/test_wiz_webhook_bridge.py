@@ -187,6 +187,7 @@ INSTANCE_ARN = "arn:aws:ec2:us-east-1:123456789012:instance/i-0abc1234def567890"
 
 
 def _cve_finding(make_fn, payload, **env):
+    env = {"EC2_TARGET_ACCOUNT_IDS": "123456789012,210987654321", **env}
     fn = make_fn(RESOURCE_ID_FIELD_PATH="resource.id", **env)
     fn.lambda_handler(_event({"severity": "HIGH", "title": "IIS CVE", **payload}), None)
     return _imported(fn)
@@ -198,7 +199,9 @@ def test_cve_path_adds_vulnerabilities(make_fn):
     assert finding["Vulnerabilities"] == [{"Id": "CVE-2026-105519"}]
 
 
-@pytest.mark.parametrize("cve", ["CVE-26-1", "not a cve", "CVE-2026-105519 extra", ["CVE-2026-105519"], 7])
+@pytest.mark.parametrize(
+    "cve", ["CVE-26-1", "not a cve", "CVE-2026-105519 extra", ["CVE-2026-105519"], 7, "CVE-٢٠٢٦-105519"]
+)
 def test_invalid_cve_is_dropped(make_fn, cve):
     finding = _cve_finding(make_fn, {"cve": cve}, VULNERABILITY_ID_FIELD_PATH="cve")
 
@@ -249,6 +252,10 @@ def test_instance_id_builds_arn_with_partition(make_fn, partition, region):
         {"id": "i-0abc1234def567890", "region": "us-east-1", "account": "1234"},
         {"id": "i-0abc1234def567890", "region": "us-east-1"},
         {"id": "i-0abc1234def567890", "region": "us-west-2", "account": "123456789012"},
+        {"id": "i-0abc1234def567890", "region": "us-east-1", "account": "١" * 12},
+        {"id": "i-0abc1234def5", "region": "us-east-1", "account": "123456789012"},
+        {"id": "arn:aws:ec2:us-east-1:123456789012:instance/i-0abc1234def5"},
+        {"id": "arn:aws:ec2:us-east-1:999999999999:instance/i-0abc1234def567890"},
     ],
 )
 def test_malformed_or_foreign_instance_falls_back_to_other(make_fn, resource):
@@ -267,3 +274,15 @@ def test_new_paths_unset_leave_finding_unchanged(make_fn):
 
     assert "Vulnerabilities" not in finding
     assert finding["Resources"] == [{"Type": "Other", "Id": "i-0abc1234def567890"}]
+
+
+def test_full_instance_arn_stays_other_without_target_accounts(make_fn):
+    fn = make_fn(RESOURCE_ID_FIELD_PATH="resource.id")
+    fn.lambda_handler(_event({"severity": "HIGH", "title": "IIS CVE", "resource": {"id": INSTANCE_ARN}}), None)
+
+    assert _imported(fn)["Resources"] == [{"Type": "Other", "Id": INSTANCE_ARN}]
+
+
+def test_eight_hex_instance_id_is_accepted(make_fn):
+    arn = "arn:aws:ec2:us-east-1:123456789012:instance/i-0abc1234"
+    assert _cve_finding(make_fn, {"resource": {"id": arn}})["Resources"][0]["Type"] == "AwsEc2Instance"

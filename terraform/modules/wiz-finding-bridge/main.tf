@@ -182,6 +182,7 @@ resource "aws_lambda_function" "bridge" {
       ID_FIELD_PATH          = var.id_field_path
       ACCOUNT_ID             = data.aws_caller_identity.current.account_id
       AWS_PARTITION          = data.aws_partition.current.partition
+      EC2_TARGET_ACCOUNT_IDS = join(",", var.ec2_target_account_ids)
       }, { for key, path in {
         VULNERABILITY_ID_FIELD_PATH = var.vulnerability_id_field_path
         RESOURCE_REGION_FIELD_PATH  = var.resource_region_field_path

@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-_INSTANCE_ARN = re.compile(r"arn:([a-z-]+):ec2:([a-z0-9-]+):(\d{12}):instance/i-[0-9a-f]{8,17}")
+_INSTANCE_ARN = re.compile(r"arn:([a-z-]+):ec2:([a-z0-9-]+):([0-9]{12}):instance/i-(?:[0-9a-f]{8}|[0-9a-f]{17})")
 
 class MalformedFindingError(ValueError):
     """Raised when a Security Hub finding is missing fields we require."""
@@ -67,11 +67,15 @@ def normalize(finding: dict[str, Any], hub_account_id: str | None = None) -> dic
     except KeyError as exc:
         raise MalformedFindingError(f"finding missing required field: {exc}") from exc
 
-    primary_resource = resources[0] if resources else {}
-    if not isinstance(primary_resource.get("Id", ""), str):
+    primary_resource = resources[0] if resources else {"Id": ""}
+    # ASFF requires a string Id on every resource.
+    if not isinstance(primary_resource.get("Id"), str):
         raise MalformedFindingError("invalid Resources[0].Id")
+    routed_account_id = (
+        _wiz_bridge_instance_account(finding, primary_resource, region, hub_account_id) or aws_account_id
+    )
 
-    return {
+    normalized = {
         "finding_id": finding_id,
         "product_arn": product_arn,
         "product": _product(product_arn),
@@ -82,8 +86,7 @@ def normalize(finding: dict[str, Any], hub_account_id: str | None = None) -> dic
         "severity_label": severity_label,
         "workflow_status": workflow_status,
         "record_state": record_state,
-        "account_id": _wiz_bridge_instance_account(finding, primary_resource, region, hub_account_id)
-        or aws_account_id,
+        "account_id": routed_account_id,
         "region": region,
         "resource_arn": _canonical_resource_arn(primary_resource.get("Id", "")),
         "resource_type": primary_resource.get("Type", "Other"),
@@ -94,6 +97,10 @@ def normalize(finding: dict[str, Any], hub_account_id: str | None = None) -> dic
         "first_observed_at": finding.get("FirstObservedAt", finding.get("CreatedAt", "")),
         "description": finding.get("Description", ""),
     }
+    if routed_account_id != aws_account_id:
+        # lookup_policy never lets a rerouted finding run unattended.
+        normalized["rerouted_from_account_id"] = aws_account_id
+    return normalized
 
 
 def should_process(normalized: dict[str, Any]) -> bool:

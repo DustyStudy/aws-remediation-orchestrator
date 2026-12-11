@@ -134,9 +134,12 @@ read the raw payload in the SNS message, then set the paths to match.
 
 - `vulnerability_id_field_path`: the CVE id. Only a value shaped like
   `CVE-2026-105519` is used; anything else is dropped and logged.
+- `ec2_target_account_ids`: the accounts whose instances a finding may
+  name, this one included if its instances are in scope. Empty (the
+  default) keeps every resource `Other`, so nothing below takes effect.
 - `resource_id_field_path`: if it resolves to an EC2 instance ARN
-  (`arn:<partition>:ec2:<region>:<account>:instance/i-...`), the resource
-  becomes `AwsEc2Instance` with that ARN.
+  (`arn:<partition>:ec2:<region>:<account>:instance/i-...`) in a listed
+  account, the resource becomes `AwsEc2Instance` with that ARN.
 - `resource_region_field_path` and `resource_account_field_path`: only
   for a bare instance id (`i-...`). With both resolving to a valid region
   and a 12-digit account, the bridge builds the instance ARN in this
@@ -153,8 +156,11 @@ this account's default product with an `AwsEc2Instance` resource, the
 orchestrator instead acts in the account named in the instance ARN (org
 mode; accounts not in `org_member_account_ids` are blocked as
 `account_not_onboarded`). That means anyone allowed
-`securityhub:BatchImportFindings` in this account can request remediation
-of a member instance: keep Wiz policies `approval_required`. Playbooks run
+`securityhub:BatchImportFindings` in this account, or anyone holding the
+webhook URL, can request remediation of an instance in a listed account.
+So such a rerouted finding never runs unattended: a policy in `auto` mode
+is run as `approval_required`, and the ledger records
+`rerouted_from_account_id` and `mode_forced_by`. Playbooks run
 only in the orchestrator's region, so an instance in another region stays
 `Other` and no instance playbook acts on it. Wiz's native Security Hub
 integration, if your tenant has it, imports into each member account
@@ -176,6 +182,7 @@ still gets a `200`, so Wiz doesn't retry into the same failure.
 | `resource_id_field_path` | Dot-notation path to the resource's ARN, used as `Resources[0].Id` | `""` (placeholder id) |
 | `id_field_path` | Dot-notation path to Wiz's issue id, for stable finding ids | `id` |
 | `vulnerability_id_field_path` | Dot-notation path to the CVE id, used as `Vulnerabilities[0].Id` | `null` (no Vulnerabilities) |
+| `ec2_target_account_ids` | 12-digit accounts whose instances may be named as `AwsEc2Instance` | `[]` (always `Other`) |
 | `resource_region_field_path` / `resource_account_field_path` | Dot-notation paths to a bare instance id's region and account | `null` |
 | `throttle_burst_limit` / `throttle_rate_limit` | API Gateway throttle settings | `10` / `5` |
 | `code_signing_config_arn` | ARN of an existing `aws_lambda_code_signing_config` to enforce | `null` |
