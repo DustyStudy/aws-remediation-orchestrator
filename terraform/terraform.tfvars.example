@@ -184,6 +184,29 @@ policy_registry_seed = {
     description           = "Same as inspector-php2shell-cve-2026-109618, for the second php2shell CVE."
   }
 
+  # Amazon Inspector findings for CVE-2026-105519, an actively exploited IIS
+  # remote code execution bug (CISA KEV). Patches the instance through SSM;
+  # the playbook rejects non-Windows and offline nodes. With the default
+  # RebootOption a reboot takes IIS down for a few minutes. The rate limit
+  # keeps a burst of findings from rebooting the whole fleet in one hour;
+  # scripts/patch_now.py patches every Windows node in waves instead.
+  # A finding passes no KB IDs, so this runs the patch baseline: add the
+  # fix's KB to the baseline's approved patches, or the default baseline
+  # skips it for 7 days.
+  inspector-iis-cve-2026-105519 = {
+    match_field           = "vulnerability_id"
+    match_value           = "CVE-2026-105519"
+    product               = "aws/inspector"
+    resource_type         = "AwsEc2Instance"
+    mode                  = "auto"
+    action_document       = "remediation-orchestrator-PatchWindowsInstance"
+    action_document_owner = "self"
+    nist_controls         = ["SI-2", "RA-5"]
+    max_actions_per_hour  = 10
+    severity_threshold    = "HIGH"
+    description           = "Installs Windows updates on an instance vulnerable to the IIS RCE CVE-2026-105519 and reboots it if needed."
+  }
+
   # GuardDuty UnauthorizedAccess:IAMUser/InstanceCredentialExfiltration.InsideAWS
   # and .OutsideAWS: instance-role credentials used from somewhere else.
   guardduty-role-credential-exfiltration = {

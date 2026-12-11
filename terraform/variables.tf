@@ -173,6 +173,12 @@ variable "isolation_stop_instance" {
   default     = false
 }
 
+variable "patch_now_role_arn" {
+  type        = string
+  description = "IAM role scripts/patch_now.py runs as (the GitHub Actions OIDC role of .github/workflows/patch-now.yml). Passed to member accounts through member_account_config, which creates <prefix>-member-patch-now-role there, trusted by it alone. Null: patch-now runs only in this account."
+  default     = null
+}
+
 variable "stale_key_max_age_days" {
   type        = number
   description = "DeactivateStaleAccessKeys treats an active key older than this as stale. 90 matches Security Hub control IAM.3."
