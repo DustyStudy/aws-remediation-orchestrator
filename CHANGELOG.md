@@ -53,8 +53,11 @@ follow [Semantic Versioning](https://semver.org/).
   region. A member account's own import cannot target another member.
   Accounts not onboarded are still blocked. Anyone allowed
   `BatchImportFindings` in the hub, or holding the webhook URL, can request
-  remediation of an instance in a listed account, which always needs
-  approval.
+  remediation of an instance in a listed account. A request for another
+  account always needs approval; one for an instance in the hub's own
+  account (if the hub is listed) follows the policy's mode, so keep Wiz
+  policies `approval_required`. A workflow timeout's ledger row keeps
+  `rerouted_from_account_id` but not `mode_forced_by`.
 
 ## [2.2.0] - 2026-12-01
 
