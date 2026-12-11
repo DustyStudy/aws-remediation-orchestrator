@@ -49,6 +49,14 @@ def test_other_documents_get_only_the_base_parameters(handler):
     assert set(params) == {"ResourceArn", "FindingId"}
 
 
+def test_patch_windows_instance_gets_the_instance_id_not_the_arn(handler):
+    finding = {**FINDING, "resource_arn": "arn:aws-us-gov:ec2:us-gov-west-1:123456789012:instance/i-0abc1234def567890"}
+
+    params = handler._document_parameters(finding, "remediation-orchestrator-PatchWindowsInstance")
+
+    assert params == {"InstanceId": ["i-0abc1234def567890"], "FindingId": ["f-1"]}
+
+
 # --- org mode -----------------------------------------------------------
 
 HUB_ARN = "arn:aws:lambda:us-east-1:111111111111:function:remediation-orchestrator-execute-remediation"
@@ -169,6 +177,32 @@ def test_an_execution_running_at_the_deadline_is_recorded_as_still_running(load_
     assert result["deadline_hit"] is True
     assert result["outcome"] == "failed"
     assert result["execution_status"] == "InProgress (still running at poll deadline)"
+
+
+def test_a_patch_still_running_at_the_deadline_is_recorded_as_started(load_module, monkeypatch):
+    handler = load_module(HANDLER, MEMBER_EXECUTION_ROLE_NAME="", POLL_INTERVAL_SECONDS="0")
+    handler._ssm = make_ssm(status="InProgress")
+    handler._sts = MagicMock()
+    monkeypatch.setattr(handler.time, "monotonic", MagicMock(side_effect=[0, 0, 10_000]))
+    policy = {**POLICY, "action_document": "remediation-orchestrator-PatchWindowsInstance"}
+    finding = {**HUB_FINDING, "resource_arn": "arn:aws:ec2:us-east-1:111111111111:instance/i-0abc1234def567890"}
+
+    result = handler.handler({"finding": finding, "policy": policy}, Context())
+
+    assert result["outcome"] == "executed"
+    assert result["execution_status"] == "InProgress (still running at poll deadline)"
+
+
+def test_another_documents_patch_still_running_at_the_deadline_is_failed(load_module, monkeypatch):
+    handler = load_module(HANDLER, MEMBER_EXECUTION_ROLE_NAME="", POLL_INTERVAL_SECONDS="0")
+    handler._ssm = make_ssm(status="InProgress")
+    handler._sts = MagicMock()
+    monkeypatch.setattr(handler.time, "monotonic", MagicMock(side_effect=[0, 0, 10_000]))
+    policy = {**POLICY, "action_document": "acme-PatchWindowsInstance"}
+
+    result = handler.handler({"finding": HUB_FINDING, "policy": policy}, Context())
+
+    assert result["outcome"] == "failed"
 
 
 def test_a_retried_invocation_reuses_the_client_token(load_module):

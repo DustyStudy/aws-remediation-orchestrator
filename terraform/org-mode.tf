@@ -23,7 +23,7 @@ locals {
   # is a wildcard because the policies using this already limit the
   # principal to member_account_roots, and it keeps their size constant.
   member_automation_role_arns = [
-    for role in ["s3", "credentials", "sg", "isolation", "stale-keys", "revoke-sessions"] :
+    for role in ["s3", "credentials", "sg", "isolation", "stale-keys", "revoke-sessions", "patch"] :
     "${local.arn_prefix}:iam::*:role/${local.name_prefix}-${role}-automation-role"
   ]
 
