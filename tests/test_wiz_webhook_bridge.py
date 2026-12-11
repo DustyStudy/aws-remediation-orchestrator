@@ -16,9 +16,7 @@ def make_fn(load_module):
             LAMBDA,
             SNS_TOPIC_ARN="arn:aws:sns:us-east-1:123456789012:alerts",
             WEBHOOK_SECRET_ARN="arn:aws:secretsmanager:us-east-1:123456789012:secret:wiz",
-            ACCOUNT_ID="123456789012",
-            AWS_REGION="us-east-1",
-            **env,
+            **{"ACCOUNT_ID": "123456789012", "AWS_REGION": "us-east-1", **env},
         )
         module.secretsmanager = MagicMock()
         module.secretsmanager.get_secret_value.return_value = {"SecretString": SECRET}
@@ -183,3 +181,82 @@ def test_invalid_json_is_acknowledged_without_retry(fn):
 
     assert response["statusCode"] == 200
     fn.sns.publish.assert_not_called()
+
+
+INSTANCE_ARN = "arn:aws:ec2:us-east-1:123456789012:instance/i-0abc1234def567890"
+
+
+def _cve_finding(make_fn, payload, **env):
+    fn = make_fn(RESOURCE_ID_FIELD_PATH="resource.id", **env)
+    fn.lambda_handler(_event({"severity": "HIGH", "title": "IIS CVE", **payload}), None)
+    return _imported(fn)
+
+
+def test_cve_path_adds_vulnerabilities(make_fn):
+    finding = _cve_finding(make_fn, {"cve": "CVE-2026-105519"}, VULNERABILITY_ID_FIELD_PATH="cve")
+
+    assert finding["Vulnerabilities"] == [{"Id": "CVE-2026-105519"}]
+
+
+@pytest.mark.parametrize("cve", ["CVE-26-1", "not a cve", "CVE-2026-105519 extra", ["CVE-2026-105519"], 7])
+def test_invalid_cve_is_dropped(make_fn, cve):
+    finding = _cve_finding(make_fn, {"cve": cve}, VULNERABILITY_ID_FIELD_PATH="cve")
+
+    assert "Vulnerabilities" not in finding
+
+
+def test_instance_arn_passes_through(make_fn):
+    finding = _cve_finding(make_fn, {"resource": {"id": INSTANCE_ARN}})
+
+    assert finding["Resources"] == [{"Type": "AwsEc2Instance", "Id": INSTANCE_ARN, "Region": "us-east-1"}]
+
+
+@pytest.mark.parametrize(("partition", "region"), [("aws", "us-east-1"), ("aws-us-gov", "us-gov-west-1")])
+def test_instance_id_builds_arn_with_partition(make_fn, partition, region):
+    finding = _cve_finding(
+        make_fn,
+        {"resource": {"id": "i-0abc1234def567890", "region": region, "account": "123456789012"}},
+        AWS_PARTITION=partition,
+        AWS_REGION=region,
+        RESOURCE_REGION_FIELD_PATH="resource.region",
+        RESOURCE_ACCOUNT_FIELD_PATH="resource.account",
+    )
+
+    assert finding["Resources"] == [{
+        "Type": "AwsEc2Instance",
+        "Id": f"arn:{partition}:ec2:{region}:123456789012:instance/i-0abc1234def567890",
+        "Region": region,
+    }]
+
+
+@pytest.mark.parametrize(
+    "resource",
+    [
+        {"id": INSTANCE_ARN + "/x"},
+        {"id": "arn:aws:ec2:us-east-1:12345:instance/i-0abc1234def567890"},
+        {"id": "arn:aws-cn:ec2:us-east-1:123456789012:instance/i-0abc1234def567890"},
+        {"id": "arn:aws:ec2:us-west-2:123456789012:instance/i-0abc1234def567890"},
+        {"id": "arn:aws:ec2:us-east-1:210987654321:instance/i-0abc1234def567890"},
+        {"id": "i-XYZ", "region": "us-east-1", "account": "123456789012"},
+        {"id": "i-0abc1234def567890", "region": "us-east-1:evil", "account": "123456789012"},
+        {"id": "i-0abc1234def567890", "region": "us-east-1", "account": "1234"},
+        {"id": "i-0abc1234def567890", "region": "us-east-1"},
+        {"id": "i-0abc1234def567890", "region": "us-west-2", "account": "123456789012"},
+    ],
+)
+def test_malformed_or_foreign_instance_falls_back_to_other(make_fn, resource):
+    finding = _cve_finding(
+        make_fn,
+        {"resource": resource},
+        RESOURCE_REGION_FIELD_PATH="resource.region",
+        RESOURCE_ACCOUNT_FIELD_PATH="resource.account",
+    )
+
+    assert finding["Resources"] == [{"Type": "Other", "Id": resource["id"]}]
+
+
+def test_new_paths_unset_leave_finding_unchanged(make_fn):
+    finding = _cve_finding(make_fn, {"cve": "CVE-2026-105519", "resource": {"id": "i-0abc1234def567890"}})
+
+    assert "Vulnerabilities" not in finding
+    assert finding["Resources"] == [{"Type": "Other", "Id": "i-0abc1234def567890"}]

@@ -58,6 +58,14 @@ Env vars:
                                 with the same id update one Security Hub
                                 finding instead of creating another. If
                                 unresolved, a hash of the payload is used.
+  VULNERABILITY_ID_FIELD_PATH - dot-notation path to the CVE id. Empty
+                                (the default) or anything not shaped like
+                                CVE-YYYY-NNNN adds no Vulnerabilities.
+  RESOURCE_REGION_FIELD_PATH,
+  RESOURCE_ACCOUNT_FIELD_PATH - dot-notation paths to the instance's region
+                                and account, needed only when the value at
+                                RESOURCE_ID_FIELD_PATH is a bare i-... id
+                                rather than an instance ARN.
   ACCOUNT_ID                 - this account; the imported finding's
                                 AwsAccountId and ProductArn owner
 """
@@ -90,6 +98,9 @@ TITLE_FIELD_PATH = os.environ.get("TITLE_FIELD_PATH", "title")
 RESOURCE_FIELD_PATH = os.environ.get("RESOURCE_FIELD_PATH", "primaryResource")
 RESOURCE_ID_FIELD_PATH = os.environ.get("RESOURCE_ID_FIELD_PATH", "")
 ID_FIELD_PATH = os.environ.get("ID_FIELD_PATH", "id")
+VULNERABILITY_ID_FIELD_PATH = os.environ.get("VULNERABILITY_ID_FIELD_PATH", "")
+RESOURCE_REGION_FIELD_PATH = os.environ.get("RESOURCE_REGION_FIELD_PATH", "")
+RESOURCE_ACCOUNT_FIELD_PATH = os.environ.get("RESOURCE_ACCOUNT_FIELD_PATH", "")
 ACCOUNT_ID = os.environ.get("ACCOUNT_ID", "")
 REGION = os.environ.get("AWS_REGION", "")
 PARTITION = os.environ.get("AWS_PARTITION", "aws")
@@ -109,6 +120,14 @@ MAX_RAW_PAYLOAD_CHARS = 2000
 # collapse anything else - otherwise one odd title would make SNS reject
 # the publish and the notification would be silently dropped.
 _NON_SUBJECT_CHARS = re.compile(r"[^\x20-\x7e]+")
+
+# The payload is attacker-reachable if the URL secret leaks, so a value only
+# reaches Vulnerabilities or an instance ARN after a strict full match.
+_CVE = re.compile(r"CVE-\d{4}-\d{4,}")
+_INSTANCE_ID = re.compile(r"i-[0-9a-f]{8,17}")
+_REGION = re.compile(r"[a-z]{2}(-[a-z]+)+-\d{1,2}")
+_ACCOUNT = re.compile(r"\d{12}")
+_INSTANCE_ARN = re.compile(r"arn:([a-z-]+):ec2:([a-z0-9-]+):(\d{12}):instance/(i-[0-9a-f]{8,17})")
 
 # Cached across warm Lambda invocations to avoid a Secrets Manager call
 # on every webhook delivery. The cache expires after a short TTL so a
@@ -148,6 +167,56 @@ def _get_path(obj, path, default=None):
     return current if current is not None else default
 
 
+def _resolve(payload, path):
+    return _get_path(payload, path) if path else None
+
+
+def _vulnerabilities(payload):
+    cve = _resolve(payload, VULNERABILITY_ID_FIELD_PATH)
+    if cve is None:
+        return []
+    if isinstance(cve, str) and _CVE.fullmatch(cve):
+        # Id is the only required field of an ASFF Vulnerability.
+        return [{"Id": cve}]
+    logger.warning("Value at VULNERABILITY_ID_FIELD_PATH is not a CVE id - dropped")
+    return []
+
+
+def _ec2_resource(payload, resource_id):
+    """An AwsEc2Instance resource when resource_id is an instance ARN, or a
+    bare instance id whose region and account resolve; otherwise None.
+
+    shortcut: BatchImportFindings with the default product ARN only accepts
+    AwsAccountId equal to the calling account, and the orchestrator runs a
+    playbook in AwsAccountId and this region. An instance in another account
+    or region stays an "Other" resource so nothing acts on the wrong one; use
+    Wiz's native Security Hub integration to cover member accounts.
+    """
+    match = _INSTANCE_ARN.fullmatch(resource_id)
+    if match:
+        partition, region, account, instance_id = match.groups()
+        if partition != PARTITION:
+            return None
+    elif _INSTANCE_ID.fullmatch(resource_id):
+        region = _resolve(payload, RESOURCE_REGION_FIELD_PATH)
+        account = _resolve(payload, RESOURCE_ACCOUNT_FIELD_PATH)
+        if not (isinstance(region, str) and _REGION.fullmatch(region)):
+            return None
+        if not (isinstance(account, str) and _ACCOUNT.fullmatch(account)):
+            return None
+        instance_id = resource_id
+    else:
+        return None
+    if account != ACCOUNT_ID or region != REGION:
+        logger.warning(
+            "EC2 instance %s is in %s/%s, not this bridge's account/region - kept as Other",
+            instance_id, account, region,
+        )
+        return None
+    arn = f"arn:{PARTITION}:ec2:{region}:{account}:instance/{instance_id}"
+    return {"Type": "AwsEc2Instance", "Id": arn, "Region": region}
+
+
 def _http_response(status_code, body):
     return {
         "statusCode": status_code,
@@ -178,8 +247,11 @@ def _import_to_security_hub(payload, raw_body, severity, title, resource_id):
         "Severity": {"Label": severity if severity in SEVERITY_RANK else "INFORMATIONAL"},
         "Title": title[:256],
         "Description": f"Imported from a Wiz webhook delivery: {title}"[:1024],
-        "Resources": [{"Type": "Other", "Id": resource_id[:512]}],
+        "Resources": [_ec2_resource(payload, resource_id) or {"Type": "Other", "Id": resource_id[:512]}],
     }
+    vulnerabilities = _vulnerabilities(payload)
+    if vulnerabilities:
+        finding["Vulnerabilities"] = vulnerabilities
     try:
         response = securityhub.batch_import_findings(Findings=[finding])
     except ClientError:

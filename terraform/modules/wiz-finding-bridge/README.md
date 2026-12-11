@@ -115,14 +115,46 @@ finding in this account's Security Hub `default` product:
 | `GeneratorId` | `wiz/<title>` |
 | `Types` | `["Software and Configuration Checks/Wiz"]` |
 | `Severity.Label` | the resolved severity, or `INFORMATIONAL` if it isn't a valid label |
-| `Resources[0]` | `Type = "Other"`, `Id` = the value at `resource_id_field_path`, or `wiz-unresolved-resource` |
+| `Resources[0]` | `Type = "AwsEc2Instance"` for an EC2 instance in this account and region (see below), else `Type = "Other"`, `Id` = the value at `resource_id_field_path`, or `wiz-unresolved-resource` |
+| `Vulnerabilities` | `[{"Id": "<CVE>"}]` when `vulnerability_id_field_path` resolves to `CVE-YYYY-NNNN`; absent otherwise |
 
 In the policy registry, match these with `match_field = "generator_id"`
 and a `match_value` of `wiz/` (every Wiz finding) or `wiz/<rule title>`
-(one rule). A playbook needs `Resources[0].Id` to be the AWS ARN of the
+(one rule), or with `match_field = "vulnerability_id"` and the CVE (see
+the Wiz example in `docs/POLICY_REGISTRY.md`). A playbook needs `Resources[0].Id` to be the AWS ARN of the
 resource, so set `resource_id_field_path` before routing Wiz findings to
 anything but `dry_run`. Findings with a placeholder resource id skip the
 `do-not-remediate` tag check, because the tagging API only accepts ARNs.
+
+### CVE and EC2 instance mapping
+
+To let a Wiz vulnerability finding drive a per-CVE patch policy, set three
+more paths the same way as the others: deploy, send one real test finding,
+read the raw payload in the SNS message, then set the paths to match.
+
+- `vulnerability_id_field_path`: the CVE id. Only a value shaped like
+  `CVE-2026-105519` is used; anything else is dropped and logged.
+- `resource_id_field_path`: if it resolves to an EC2 instance ARN
+  (`arn:<partition>:ec2:<region>:<account>:instance/i-...`), the resource
+  becomes `AwsEc2Instance` with that ARN.
+- `resource_region_field_path` and `resource_account_field_path`: only
+  for a bare instance id (`i-...`). With both resolving to a valid region
+  and a 12-digit account, the bridge builds the instance ARN in this
+  deployment's partition.
+
+Every value is checked against a strict pattern before it goes into the
+finding, since anyone holding the webhook URL can post a payload. A
+malformed value keeps the old `Other` resource.
+
+**Account and region limit.** `BatchImportFindings` with the default
+product ARN only accepts findings whose `AwsAccountId` is the calling
+account, and the orchestrator runs a playbook in the finding's
+`AwsAccountId` and its own region. So the bridge emits `AwsEc2Instance`
+only for an instance in its own account and region; an instance anywhere
+else stays `Other` and no instance playbook acts on it. In an org, Wiz's
+native Security Hub integration (if your tenant has it) imports findings
+into each member account with the CVE and resource already set, and is
+the better route there.
 
 A failed import is logged, and the SNS message says so. The delivery
 still gets a `200`, so Wiz doesn't retry into the same failure.
@@ -139,6 +171,8 @@ still gets a `200`, so Wiz doesn't retry into the same failure.
 | `resource_field_path` | Dot-notation path to the resource field shown in notifications | `primaryResource` |
 | `resource_id_field_path` | Dot-notation path to the resource's ARN, used as `Resources[0].Id` | `""` (placeholder id) |
 | `id_field_path` | Dot-notation path to Wiz's issue id, for stable finding ids | `id` |
+| `vulnerability_id_field_path` | Dot-notation path to the CVE id, used as `Vulnerabilities[0].Id` | `null` (no Vulnerabilities) |
+| `resource_region_field_path` / `resource_account_field_path` | Dot-notation paths to a bare instance id's region and account | `null` |
 | `throttle_burst_limit` / `throttle_rate_limit` | API Gateway throttle settings | `10` / `5` |
 | `code_signing_config_arn` | ARN of an existing `aws_lambda_code_signing_config` to enforce | `null` |
 

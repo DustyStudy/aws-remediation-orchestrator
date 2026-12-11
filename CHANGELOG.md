@@ -19,6 +19,12 @@ follow [Semantic Versioning](https://semver.org/).
   (`generator_id` `patch_now`).
 - Example policy `inspector-iis-cve-2026-105519` for the actively exploited
   IIS RCE CVE-2026-105519.
+- `modules/wiz-finding-bridge`: optional `vulnerability_id_field_path`,
+  `resource_region_field_path` and `resource_account_field_path` (default
+  `null`, off). A resolved CVE becomes `Vulnerabilities[0].Id`, so a
+  `vulnerability_id` policy can match Wiz findings; see the
+  `wiz-iis-cve-2026-105519` example in `docs/POLICY_REGISTRY.md`. Values are
+  checked against strict patterns first.
 
 ### Changed
 - `modules/playbook-roles`: with `hub.patch_now_role_arn` set, creates
@@ -28,6 +34,12 @@ follow [Semantic Versioning](https://semver.org/).
   member account before the hub. New root variable `patch_now_role_arn`.
 - `execute_remediation` records a `PatchWindowsInstance` run still going at
   its poll deadline as `executed` (status says still running), not `failed`.
+- `modules/wiz-finding-bridge`: when the value at `resource_id_field_path`
+  is an EC2 instance ARN in the bridge's own account and region (or a bare
+  instance id with the new region and account paths), the imported
+  resource is now `AwsEc2Instance` instead of `Other`. Instances in other
+  accounts or regions stay `Other`: a default-product import can only use
+  the caller's `AwsAccountId`, which is where the orchestrator runs.
 
 ## [2.2.0] - 2026-12-01
 

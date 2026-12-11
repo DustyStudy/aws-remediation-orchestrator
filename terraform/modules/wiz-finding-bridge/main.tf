@@ -171,7 +171,7 @@ resource "aws_lambda_function" "bridge" {
   }
 
   environment {
-    variables = {
+    variables = merge({
       SNS_TOPIC_ARN          = aws_sns_topic.audit.arn
       WEBHOOK_SECRET_ARN     = aws_secretsmanager_secret.webhook_secret.arn
       MIN_SEVERITY           = var.minimum_severity
@@ -182,7 +182,11 @@ resource "aws_lambda_function" "bridge" {
       ID_FIELD_PATH          = var.id_field_path
       ACCOUNT_ID             = data.aws_caller_identity.current.account_id
       AWS_PARTITION          = data.aws_partition.current.partition
-    }
+      }, { for key, path in {
+        VULNERABILITY_ID_FIELD_PATH = var.vulnerability_id_field_path
+        RESOURCE_REGION_FIELD_PATH  = var.resource_region_field_path
+        RESOURCE_ACCOUNT_FIELD_PATH = var.resource_account_field_path
+    } : key => path if path != null })
   }
 }
 

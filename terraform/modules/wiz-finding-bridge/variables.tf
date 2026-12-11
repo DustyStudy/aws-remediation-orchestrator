@@ -67,6 +67,24 @@ variable "id_field_path" {
   default     = "id"
 }
 
+variable "vulnerability_id_field_path" {
+  type        = string
+  description = "Dot-notation path to the CVE id in the payload. When it resolves to CVE-YYYY-NNNN, the finding gets Vulnerabilities[0].Id, which the policy registry matches with match_field = \"vulnerability_id\". Null (the default) adds no Vulnerabilities."
+  default     = null
+}
+
+variable "resource_region_field_path" {
+  type        = string
+  description = "Dot-notation path to the EC2 instance's region. Needed only when resource_id_field_path resolves to a bare instance id (i-...) instead of an instance ARN. Null by default."
+  default     = null
+}
+
+variable "resource_account_field_path" {
+  type        = string
+  description = "Dot-notation path to the EC2 instance's 12-digit account id. Needed only when resource_id_field_path resolves to a bare instance id (i-...) instead of an instance ARN. Null by default."
+  default     = null
+}
+
 variable "code_signing_config_arn" {
   type        = string
   description = "Optional ARN of an existing aws_lambda_code_signing_config to enforce on this function. Leave null to skip."
