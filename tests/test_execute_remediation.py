@@ -193,6 +193,18 @@ def test_a_patch_still_running_at_the_deadline_is_recorded_as_started(load_modul
     assert result["execution_status"] == "InProgress (still running at poll deadline)"
 
 
+def test_another_documents_patch_still_running_at_the_deadline_is_failed(load_module, monkeypatch):
+    handler = load_module(HANDLER, MEMBER_EXECUTION_ROLE_NAME="", POLL_INTERVAL_SECONDS="0")
+    handler._ssm = make_ssm(status="InProgress")
+    handler._sts = MagicMock()
+    monkeypatch.setattr(handler.time, "monotonic", MagicMock(side_effect=[0, 0, 10_000]))
+    policy = {**POLICY, "action_document": "acme-PatchWindowsInstance"}
+
+    result = handler.handler({"finding": HUB_FINDING, "policy": policy}, Context())
+
+    assert result["outcome"] == "failed"
+
+
 def test_a_retried_invocation_reuses_the_client_token(load_module):
     ssm = make_ssm()
     run_local(load_module, ssm, workflow_execution_arn=WORKFLOW)

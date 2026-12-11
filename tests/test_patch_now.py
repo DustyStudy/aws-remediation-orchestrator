@@ -50,6 +50,7 @@ def env(load_module, monkeypatch):
     member_session = _session(None, member_ssm, _ec2())
     monkeypatch.setattr(module.boto3, "Session", lambda **_: member_session)
     table = session.resource.return_value.Table.return_value
+    table.query.return_value = {"Items": []}
     return module, session, sts, hub_ssm, hub_ec2, member_ssm, table
 
 
@@ -168,16 +169,53 @@ def test_a_failing_account_does_not_stop_the_others(env):
     assert rows[-1][3].startswith("ERROR")
 
 
+def test_the_token_follows_the_nodes_not_the_chunk_position(env):
+    module, session, _, hub_ssm, _, _, _ = env
+    pager = hub_ssm.get_paginator.return_value.paginate
+
+    module.run(module.parse_args(["--run-id", "42"]), session)
+    pager.return_value = [{"InstanceInformationList": [_node("i-0aaaaaaaaaaaaaaaa"), _node("i-09999999999999999")]}]
+    module.run(module.parse_args(["--run-id", "42"]), session)
+    pager.return_value = [{"InstanceInformationList": [_node("i-09999999999999999"), _node("i-0aaaaaaaaaaaaaaaa")]}]
+    module.run(module.parse_args(["--run-id", "42"]), session)
+
+    first, changed, reordered = (c.kwargs["ClientToken"] for c in hub_ssm.start_automation_execution.call_args_list)
+    assert first != changed == reordered
+
+
+def test_a_failed_start_does_not_skip_the_next_chunk(env):
+    module, session, _, hub_ssm, _, _, _ = env
+    hub_ssm.get_paginator.return_value.paginate.return_value = [
+        {"InstanceInformationList": [_node(f"i-0{n:016x}") for n in range(51)]}]
+    hub_ssm.start_automation_execution.side_effect = [RuntimeError("IdempotentParameterMismatch"),
+                                                      {"AutomationExecutionId": "exec-2"}]
+
+    rows, failed = module.run(module.parse_args([]), session)
+
+    assert failed
+    assert [r[3] for r in rows] == ["ERROR: IdempotentParameterMismatch", "exec-2"]
+
+
+def test_a_retry_that_gets_the_same_execution_back_writes_no_second_ledger_row(env):
+    module, session, _, _, _, _, table = env
+    table.query.return_value = {"Items": [{"finding_id": "already"}]}
+
+    module.run(module.parse_args(["--run-id", "42"]), session)
+
+    table.put_item.assert_not_called()
+
+
 def test_accounts_and_regions_are_deduplicated(load_module):
     module = load_module(SCRIPT)
     args = module.parse_args(["--accounts", f"{MEMBER}, {MEMBER}", "--regions", "us-gov-west-1,us-gov-west-1,us-east-1"])
     assert args.accounts == [MEMBER]
     assert args.regions == ["us-gov-west-1", "us-east-1"]
+    assert module.parse_args(["--regions", "eusc-de-east-1"]).regions == ["eusc-de-east-1"]
 
 
 @pytest.mark.parametrize("argv", [
     ["--kb-ids", "5070001"], ["--kb-ids", "KB1;rm"], ["--accounts", "12345"], ["--target-tag", "novalue"],
-    ["--regions", "us-east-1;id"], ["--regions", "useast1"],
+    ["--regions", "us-east-1;id"], ["--regions", "us-east-9"],
 ])
 def test_bad_input_is_rejected(load_module, argv):
     module = load_module(SCRIPT)

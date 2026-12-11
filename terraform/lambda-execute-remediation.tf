@@ -137,6 +137,8 @@ resource "aws_lambda_function" "execute_remediation" {
       POLL_INTERVAL_SECONDS = "3"
       # Gets AccountId (ExpectedBucketOwner); see handler._document_parameters.
       OWNED_S3_DOCUMENT_NAME = aws_ssm_document.s3_public_access_remediation.name
+      # A run of it still going at the poll deadline counts as started.
+      OWNED_PATCH_DOCUMENT_NAME = aws_ssm_document.patch_windows_instance.name
       # Empty outside org mode, which keeps every playbook in this account.
       MEMBER_EXECUTION_ROLE_NAME = local.org_mode ? local.member_execution_role_name : ""
     }

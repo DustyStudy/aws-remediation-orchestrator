@@ -154,13 +154,15 @@ account and the member accounts, for example CVE-2026-105519 (IIS RCE).
   Hybrid nodes (`mi-*`) can't be checked that way, so they are skipped and
   listed too.
 - Each start carries a client token from the run ID (`GITHUB_RUN_ID` or
-  `--run-id`), so re-running the same workflow run doesn't start twice.
+  `--run-id`) and its nodes, so re-running the same workflow run doesn't
+  start the same nodes twice or write a second ledger row. A failed start is
+  listed and the remaining batches still start.
 
 Setup: repository variables `PATCH_NOW_ROLE_ARN`, `AWS_REGION` (the hub
 region), `PATCH_NOW_ACCOUNTS` (comma-separated member account IDs) and
 optionally `NAME_PREFIX`; a `patch-now` environment with required reviewers.
 The OIDC role, in the hub account, needs `ssm:GetParameter` on the circuit
-breaker and `kms:Decrypt` on the data key, `dynamodb:PutItem` on the ledger
+breaker and `kms:Decrypt` on the data key, `dynamodb:Query` and `dynamodb:PutItem` on the ledger
 table (and the data key for it), `ssm:DescribeInstanceInformation`,
 `ec2:DescribeInstances`, `ssm:StartAutomationExecution` on the
 `PatchWindowsInstance` document and `automation-execution/*`,

@@ -18,6 +18,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import boto3
+from boto3.dynamodb.conditions import Key
 
 # Same ledger format, breaker check and denylist tag as the Lambda functions.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "terraform" / "lambda" / "common" / "python"))
@@ -27,8 +28,13 @@ from remediation_common import guardrails, ledger  # noqa: E402
 CHUNK = 50
 KB_IDS = re.compile(r"^KB[0-9]{6,7}(,KB[0-9]{6,7})*$")
 ACCOUNT = re.compile(r"^[0-9]{12}$")
-REGION = re.compile(r"^[a-z]{2}(-gov)?-[a-z]+-\d$")
 TAG = re.compile(r"^[^=]+=.*$")
+
+
+def _ssm_regions():
+    """Every region botocore knows SSM in, across all partitions."""
+    session = boto3.Session()
+    return {r for p in session.get_available_partitions() for r in session.get_available_regions("ssm", partition_name=p)}
 
 
 def _csv(value):
@@ -54,7 +60,7 @@ def parse_args(argv=None):
     args.accounts = _csv(args.accounts)
     args.regions = _csv(args.regions)
     args.kb_ids = args.kb_ids.replace(" ", "")
-    bad = [a for a in args.accounts if not ACCOUNT.match(a)] + [r for r in args.regions if not REGION.match(r)]
+    bad = [a for a in args.accounts if not ACCOUNT.match(a)] + [r for r in args.regions if r not in _ssm_regions()]
     if bad:
         parser.error(f"not account IDs or regions: {bad}")
     if args.kb_ids and not KB_IDS.match(args.kb_ids):
@@ -156,15 +162,21 @@ def run(args, session=None):
                     print(f"{account} {region}: skipping {len(ids)} node(s), {label}: {', '.join(ids)}")
                 if not targets:
                     rows.append((account, region, 0, "no Windows nodes to patch"))
-                for index, start in enumerate(range(0, len(targets), CHUNK)):
-                    chunk = targets[start:start + CHUNK]
-                    if args.dry_run:
-                        rows.append((account, region, len(chunk), "dry run: " + ", ".join(chunk)))
-                        continue
-                    if stopped or paused():
-                        stopped = failed = True
-                        rows.append((account, region, len(chunk), "NOT STARTED: circuit breaker tripped"))
-                        continue
+            except Exception as exc:  # keep patching the other accounts; exit non-zero at the end
+                failed = True
+                rows.append((account, region, "-", f"ERROR: {exc}"))
+                continue
+            targets.sort()  # stable chunks, so a retry gets the same client tokens
+            for start in range(0, len(targets), CHUNK):
+                chunk = targets[start:start + CHUNK]
+                if args.dry_run:
+                    rows.append((account, region, len(chunk), "dry run: " + ", ".join(chunk)))
+                    continue
+                if stopped or paused():
+                    stopped = failed = True
+                    rows.append((account, region, len(chunk), "NOT STARTED: circuit breaker tripped"))
+                    continue
+                try:
                     execution_id = ssm.start_automation_execution(
                         DocumentName=document,
                         Parameters={**parameters, "AutomationAssumeRole": [role]},
@@ -172,13 +184,20 @@ def run(args, session=None):
                         Targets=[{"Key": "ParameterValues", "Values": chunk}],
                         MaxConcurrency=args.max_concurrency,
                         MaxErrors=args.max_errors,
-                        # A rerun of the same run returns this execution instead of a second one.
-                        ClientToken=str(uuid.uuid5(uuid.NAMESPACE_URL, f"{run_id}#{account}#{region}#{index}")),
+                        # Same run and same nodes: SSM returns the first execution
+                        # instead of starting a second one.
+                        ClientToken=str(uuid.uuid5(
+                            uuid.NAMESPACE_URL, f"{run_id}#{account}#{region}#{','.join(chunk)}")),
                     )["AutomationExecutionId"]
                     rows.append((account, region, len(chunk), execution_id))
+                    finding_id = f"{run_id}:{execution_id}"
+                    # The ledger's sort key is a timestamp, so a retry that gets the
+                    # same execution back would add a second row; skip it instead.
+                    if table.query(KeyConditionExpression=Key("finding_id").eq(finding_id), Limit=1)["Items"]:
+                        continue
                     table.put_item(Item=ledger.build_ledger_item(
                         finding={
-                            "finding_id": f"{run_id}:{execution_id}",
+                            "finding_id": finding_id,
                             "account_id": account,
                             "region": region,
                             "resource_arn": "",
@@ -201,9 +220,9 @@ def run(args, session=None):
                         execution_status="InProgress",
                         timestamp=datetime.now(UTC).isoformat(),
                     ))
-            except Exception as exc:  # keep patching the other accounts; exit non-zero at the end
-                failed = True
-                rows.append((account, region, "-", f"ERROR: {exc}"))
+                except Exception as exc:  # keep starting the other chunks; exit non-zero at the end
+                    failed = True
+                    rows.append((account, region, len(chunk), f"ERROR: {exc}"))
 
     print(f"\nRun {run_id}  KBs: {args.kb_ids or '(patch baseline)'}  reboot: {args.reboot_option}  "
           f"concurrency: {args.max_concurrency}  errors: {args.max_errors}{'  DRY RUN' if args.dry_run else ''}")

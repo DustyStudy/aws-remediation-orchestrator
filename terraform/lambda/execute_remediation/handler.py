@@ -39,6 +39,10 @@ MEMBER_EXECUTION_ROLE_NAME = os.environ.get("MEMBER_EXECUTION_ROLE_NAME", "")
 OWNED_S3_DOCUMENT_NAME = os.environ.get(
     "OWNED_S3_DOCUMENT_NAME", "remediation-orchestrator-S3PublicAccessRemediation"
 )
+# This deployment's own patch document, which may outlast the poll.
+OWNED_PATCH_DOCUMENT_NAME = os.environ.get(
+    "OWNED_PATCH_DOCUMENT_NAME", "remediation-orchestrator-PatchWindowsInstance"
+)
 
 POLL_TIMEOUT_SECONDS = int(os.environ.get("POLL_TIMEOUT_SECONDS", "90"))
 POLL_INTERVAL_SECONDS = float(os.environ.get("POLL_INTERVAL_SECONDS", "3"))
@@ -57,6 +61,7 @@ def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
     document_name = _owned_s3_by_name(matched_policy["action_document"], context.invoked_function_arn)
 
     parameters = _document_parameters(finding, document_name)
+    owned_patch = document_name == OWNED_PATCH_DOCUMENT_NAME
 
     ssm = _ssm
     member = crossaccount.member_client_kwargs(
@@ -92,7 +97,7 @@ def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
         # Patching outlasts the poll; one still running there has started,
         # not failed (patch_now.py records its runs the same way).
         "outcome": "executed" if status in SUCCESS_STATUSES
-        or (deadline_hit and document_name.endswith("PatchWindowsInstance")) else "failed",
+        or (deadline_hit and owned_patch) else "failed",
         "deadline_hit": deadline_hit,
     }
 
