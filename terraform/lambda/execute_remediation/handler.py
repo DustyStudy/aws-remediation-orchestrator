@@ -89,7 +89,10 @@ def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
         # Still running at the deadline: SSM carries on, so say so rather
         # than let the ledger read as a playbook that stopped.
         "execution_status": f"{status} (still running at poll deadline)" if deadline_hit else status,
-        "outcome": "executed" if status in SUCCESS_STATUSES else "failed",
+        # Patching outlasts the poll; one still running there has started,
+        # not failed (patch_now.py records its runs the same way).
+        "outcome": "executed" if status in SUCCESS_STATUSES
+        or (deadline_hit and document_name.endswith("PatchWindowsInstance")) else "failed",
         "deadline_hit": deadline_hit,
     }
 

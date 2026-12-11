@@ -21,10 +21,13 @@ follow [Semantic Versioning](https://semver.org/).
   IIS RCE CVE-2026-105519.
 
 ### Changed
-- `modules/playbook-roles`: `hub.patch_now_role_arn` (optional) is also
-  trusted by the member execution role, which may now pass the patch role
-  and call `ssm:DescribeInstanceInformation`. Apply the module in each member
-  account before the hub. New root variable `patch_now_role_arn`.
+- `modules/playbook-roles`: with `hub.patch_now_role_arn` set, creates
+  `<prefix>-member-patch-now-role`, trusted only by that role, which can
+  start only `PatchWindowsInstance` as only the patch role. The member
+  execution role may also pass the patch role. Apply the module in each
+  member account before the hub. New root variable `patch_now_role_arn`.
+- `execute_remediation` records a `PatchWindowsInstance` run still going at
+  its poll deadline as `executed` (status says still running), not `failed`.
 
 ## [2.2.0] - 2026-12-01
 

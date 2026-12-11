@@ -179,6 +179,20 @@ def test_an_execution_running_at_the_deadline_is_recorded_as_still_running(load_
     assert result["execution_status"] == "InProgress (still running at poll deadline)"
 
 
+def test_a_patch_still_running_at_the_deadline_is_recorded_as_started(load_module, monkeypatch):
+    handler = load_module(HANDLER, MEMBER_EXECUTION_ROLE_NAME="", POLL_INTERVAL_SECONDS="0")
+    handler._ssm = make_ssm(status="InProgress")
+    handler._sts = MagicMock()
+    monkeypatch.setattr(handler.time, "monotonic", MagicMock(side_effect=[0, 0, 10_000]))
+    policy = {**POLICY, "action_document": "remediation-orchestrator-PatchWindowsInstance"}
+    finding = {**HUB_FINDING, "resource_arn": "arn:aws:ec2:us-east-1:111111111111:instance/i-0abc1234def567890"}
+
+    result = handler.handler({"finding": finding, "policy": policy}, Context())
+
+    assert result["outcome"] == "executed"
+    assert result["execution_status"] == "InProgress (still running at poll deadline)"
+
+
 def test_a_retried_invocation_reuses_the_client_token(load_module):
     ssm = make_ssm()
     run_local(load_module, ssm, workflow_execution_arn=WORKFLOW)

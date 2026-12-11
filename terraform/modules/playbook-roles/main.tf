@@ -332,12 +332,14 @@ resource "aws_iam_role_policy" "patch_automation" {
 locals {
   hub_account_id = var.hub == null ? "" : split(":", var.hub.execute_remediation_role_arn)[4]
 
-  # scripts/patch_now.py's role, if the hub sets one, may also start
-  # playbooks here.
-  member_roles = var.hub == null ? {} : {
-    execution  = compact([var.hub.execute_remediation_role_arn, var.hub.patch_now_role_arn])
-    guardrails = [var.hub.check_guardrails_role_arn]
-  }
+  # member-patch-now-role exists only when the hub names scripts/patch_now.py's role.
+  member_roles = var.hub == null ? {} : merge(
+    {
+      execution  = var.hub.execute_remediation_role_arn
+      guardrails = var.hub.check_guardrails_role_arn
+    },
+    var.hub.patch_now_role_arn == null ? {} : { patch-now = var.hub.patch_now_role_arn },
+  )
 }
 
 resource "aws_iam_role" "member" {
@@ -406,12 +408,51 @@ resource "aws_iam_role_policy" "member_execution" {
           StringEquals = { "iam:PassedToService" = "ssm.amazonaws.com" }
         }
       },
+    ]
+  })
+}
+
+# scripts/patch_now.py: start only the hub's PatchWindowsInstance here, as
+# only the patch automation role, after listing the nodes to target.
+resource "aws_iam_role_policy" "member_patch_now" {
+  count = contains(keys(local.member_roles), "patch-now") ? 1 : 0
+
+  name = "${local.name_prefix}-member-patch-now-policy"
+  role = aws_iam_role.member["patch-now"].id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
       {
-        # scripts/patch_now.py lists this account's Windows nodes to target.
-        # No resource-level support.
+        Effect = "Allow"
+        Action = ["ssm:StartAutomationExecution"]
+        Resource = [
+          "${local.arn_prefix}:ssm:${local.region}:${local.hub_account_id}:document/${local.name_prefix}-PatchWindowsInstance",
+          "${local.arn_prefix}:ssm:${local.region}:${local.hub_account_id}:automation-definition/${local.name_prefix}-PatchWindowsInstance:*",
+          "${local.arn_prefix}:ssm:${local.region}:${local.account_id}:automation-definition/${local.name_prefix}-PatchWindowsInstance:*",
+        ]
+      },
+      {
+        # The execution IDs don't exist beforehand; the statement above
+        # limits which document can be started.
         Effect   = "Allow"
-        Action   = ["ssm:DescribeInstanceInformation"]
+        Action   = ["ssm:StartAutomationExecution", "ssm:GetAutomationExecution"]
+        Resource = "${local.arn_prefix}:ssm:${local.region}:${local.account_id}:automation-execution/*"
+      },
+      {
+        # Listing nodes and reading their do-not-remediate tag. No
+        # resource-level support.
+        Effect   = "Allow"
+        Action   = ["ssm:DescribeInstanceInformation", "ec2:DescribeInstances"]
         Resource = "*"
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["iam:PassRole"]
+        Resource = aws_iam_role.patch_automation.arn
+        Condition = {
+          StringEquals = { "iam:PassedToService" = "ssm.amazonaws.com" }
+        }
       },
     ]
   })

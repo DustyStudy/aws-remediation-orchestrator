@@ -146,7 +146,15 @@ account and the member accounts, for example CVE-2026-105519 (IIS RCE).
   the node stays vulnerable until its next reboot.
 - **Not covered:** servers SSM does not manage, nodes not `Online`, and
   regions without this deployment's shared document.
-- The run refuses while the circuit breaker (`/<prefix>/paused`) is `true`.
+- The run refuses while the circuit breaker (`/<prefix>/paused`) is `true`,
+  and checks it again before every start: tripping it mid-run stops the
+  remaining starts, which the summary lists as not started. As in the
+  pipeline, a missing parameter counts as not paused.
+- EC2 instances tagged `do-not-remediate=true` are excluded and listed.
+  Hybrid nodes (`mi-*`) can't be checked that way, so they are skipped and
+  listed too.
+- Each start carries a client token from the run ID (`GITHUB_RUN_ID` or
+  `--run-id`), so re-running the same workflow run doesn't start twice.
 
 Setup: repository variables `PATCH_NOW_ROLE_ARN`, `AWS_REGION` (the hub
 region), `PATCH_NOW_ACCOUNTS` (comma-separated member account IDs) and
@@ -154,11 +162,12 @@ optionally `NAME_PREFIX`; a `patch-now` environment with required reviewers.
 The OIDC role, in the hub account, needs `ssm:GetParameter` on the circuit
 breaker and `kms:Decrypt` on the data key, `dynamodb:PutItem` on the ledger
 table (and the data key for it), `ssm:DescribeInstanceInformation`,
-`ssm:StartAutomationExecution` on the `PatchWindowsInstance` document and
-`automation-execution/*`, `iam:PassRole` on the patch automation role, and
-`sts:AssumeRole` on each member's `<prefix>-member-execution-role`. Set the
-hub's `patch_now_role_arn` to it and reapply `modules/playbook-roles` in the
-members so their execution role trusts it.
+`ec2:DescribeInstances`, `ssm:StartAutomationExecution` on the
+`PatchWindowsInstance` document and `automation-execution/*`,
+`iam:PassRole` on the patch automation role, and `sts:AssumeRole` on each
+member's `<prefix>-member-patch-now-role`. Set the hub's
+`patch_now_role_arn` to it and reapply `modules/playbook-roles` in the
+members, which creates that role there.
 
 ## Verification
 

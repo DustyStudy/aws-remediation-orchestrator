@@ -2,9 +2,10 @@
 
 Starts the shared PatchWindowsInstance playbook as rate-controlled automations
 (MaxConcurrency / MaxErrors), one per account, region and 50 nodes, and writes
-one ledger item per execution so the evidence export shows it. Refuses while
-the org circuit breaker is tripped. Run it with --dry-run first. See
-docs/OPERATIONS.md "Patch now".
+one ledger item per execution so the evidence export shows it. Checks the org
+circuit breaker before every start and skips instances tagged
+do-not-remediate=true. Run it with --dry-run first. See docs/OPERATIONS.md
+"Patch now".
 """
 from __future__ import annotations
 
@@ -18,7 +19,7 @@ from pathlib import Path
 
 import boto3
 
-# Same ledger format and breaker check as the Lambda functions.
+# Same ledger format, breaker check and denylist tag as the Lambda functions.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "terraform" / "lambda" / "common" / "python"))
 from remediation_common import guardrails, ledger  # noqa: E402
 
@@ -26,7 +27,12 @@ from remediation_common import guardrails, ledger  # noqa: E402
 CHUNK = 50
 KB_IDS = re.compile(r"^KB[0-9]{6,7}(,KB[0-9]{6,7})*$")
 ACCOUNT = re.compile(r"^[0-9]{12}$")
+REGION = re.compile(r"^[a-z]{2}(-gov)?-[a-z]+-\d$")
 TAG = re.compile(r"^[^=]+=.*$")
+
+
+def _csv(value):
+    return list(dict.fromkeys(v.strip() for v in value.split(",") if v.strip()))
 
 
 def parse_args(argv=None):
@@ -40,15 +46,17 @@ def parse_args(argv=None):
     parser.add_argument("--max-errors", default="10%")
     parser.add_argument("--reboot-option", default="RebootIfNeeded", choices=["RebootIfNeeded", "NoReboot"])
     parser.add_argument("--name-prefix", default=os.environ.get("NAME_PREFIX", "remediation-orchestrator"))
+    parser.add_argument("--run-id", default=os.environ.get("GITHUB_RUN_ID", ""),
+                        help="Idempotency key: rerunning with the same ID starts nothing twice. Default: GITHUB_RUN_ID, else random.")
     parser.add_argument("--dry-run", action="store_true", help="List the nodes each run would patch; start nothing.")
     args = parser.parse_args(argv)
 
-    args.accounts = [a.strip() for a in args.accounts.split(",") if a.strip()]
-    args.regions = [r.strip() for r in args.regions.split(",") if r.strip()]
+    args.accounts = _csv(args.accounts)
+    args.regions = _csv(args.regions)
     args.kb_ids = args.kb_ids.replace(" ", "")
-    bad = [a for a in args.accounts if not ACCOUNT.match(a)]
+    bad = [a for a in args.accounts if not ACCOUNT.match(a)] + [r for r in args.regions if not REGION.match(r)]
     if bad:
-        parser.error(f"not 12-digit account IDs: {bad}")
+        parser.error(f"not account IDs or regions: {bad}")
     if args.kb_ids and not KB_IDS.match(args.kb_ids):
         parser.error("--kb-ids must look like KB5012345,KB5012346")
     if args.target_tag and not TAG.match(args.target_tag):
@@ -56,33 +64,51 @@ def parse_args(argv=None):
     return args
 
 
-def windows_nodes(ssm, target_tag):
-    """Online and offline SSM-managed Windows node IDs, optionally by tag."""
-    filters = [{"Key": "PlatformTypes", "Values": ["Windows"]}]
+def windows_nodes(ssm, ec2, target_tag):
+    """Return (online targets, skipped notes) for SSM-managed Windows nodes."""
+    # PlatformTypes can't be combined with tag filters, so filter locally.
+    kwargs = {}
     if target_tag:
         key, value = target_tag.split("=", 1)
-        filters.append({"Key": f"tag:{key}", "Values": [value]})
+        kwargs["Filters"] = [{"Key": f"tag:{key}", "Values": [value]}]
     online, offline = [], []
-    for page in ssm.get_paginator("describe_instance_information").paginate(Filters=filters):
+    for page in ssm.get_paginator("describe_instance_information").paginate(**kwargs):
         for node in page["InstanceInformationList"]:
-            (online if node.get("PingStatus") == "Online" else offline).append(node["InstanceId"])
-    return online, offline
+            if node.get("PlatformType") == "Windows":
+                (online if node.get("PingStatus") == "Online" else offline).append(node["InstanceId"])
+
+    denied = set()
+    pages = ec2.get_paginator("describe_instances").paginate(
+        Filters=[{"Name": "tag-key", "Values": [guardrails.DENYLIST_TAG_KEY]}])
+    for page in pages:
+        for reservation in page["Reservations"]:
+            for instance in reservation["Instances"]:
+                if any(t["Key"] == guardrails.DENYLIST_TAG_KEY and t.get("Value", "").lower() == "true"
+                       for t in instance.get("Tags", [])):
+                    denied.add(instance["InstanceId"])
+
+    # Hybrid (mi-) nodes have no EC2 tags to check do-not-remediate on.
+    hybrid = [i for i in online if not i.startswith("i-")]
+    excluded = [i for i in online if i in denied]
+    targets = [i for i in online if i.startswith("i-") and i not in denied]
+    notes = [(label, ids) for label, ids in (
+        ("offline", offline), (f"tagged {guardrails.DENYLIST_TAG_KEY}=true", excluded),
+        ("hybrid, do-not-remediate not checkable", hybrid)) if ids]
+    return targets, notes
 
 
-def ssm_client(session, sts, partition, own_account, account, region, prefix):
-    if account == own_account:
-        return session.client("ssm", region_name=region)
-    creds = sts.assume_role(
-        RoleArn=f"arn:{partition}:iam::{account}:role/{prefix}-member-execution-role",
-        RoleSessionName="patch-now",
-    )["Credentials"]
-    return boto3.client(
-        "ssm",
-        region_name=region,
-        aws_access_key_id=creds["AccessKeyId"],
-        aws_secret_access_key=creds["SecretAccessKey"],
-        aws_session_token=creds["SessionToken"],
-    )
+def clients(session, sts, partition, own_account, account, region, prefix):
+    if account != own_account:
+        creds = sts.assume_role(
+            RoleArn=f"arn:{partition}:iam::{account}:role/{prefix}-member-patch-now-role",
+            RoleSessionName="patch-now",
+        )["Credentials"]
+        session = boto3.Session(
+            aws_access_key_id=creds["AccessKeyId"],
+            aws_secret_access_key=creds["SecretAccessKey"],
+            aws_session_token=creds["SessionToken"],
+        )
+    return session.client("ssm", region_name=region), session.client("ec2", region_name=region)
 
 
 def run(args, session=None):
@@ -94,38 +120,50 @@ def run(args, session=None):
     prefix = args.name_prefix
     regions = args.regions or [hub_region]
     accounts = [own_account] + [a for a in args.accounts if a != own_account]
+    hub_ssm = session.client("ssm", region_name=hub_region)
+    breaker_name = f"/{prefix}/paused"
 
-    breaker = guardrails.check_circuit_breaker(session.client("ssm", region_name=hub_region), f"/{prefix}/paused")
-    if not breaker.allowed:
-        raise SystemExit(f"Circuit breaker /{prefix}/paused is tripped. Reset it before patching; nothing started.")
+    def paused():
+        return not guardrails.check_circuit_breaker(hub_ssm, breaker_name).allowed
+
+    if paused():
+        raise SystemExit(f"Circuit breaker {breaker_name} is tripped. Reset it before patching; nothing started.")
 
     table = session.resource("dynamodb", region_name=hub_region).Table(f"{prefix}-remediation-ledger")
-    run_id = f"patch_now:{uuid.uuid4()}"
+    run_id = f"patch_now:{args.run_id or uuid.uuid4()}"
+    print(f"Run {run_id}")
     actor = os.environ.get("GITHUB_ACTOR")
     decided_by = f"{actor} via {identity['Arn']}" if actor else identity["Arn"]
     parameters = {"RebootOption": [args.reboot_option], "FindingId": [run_id]}
     if args.kb_ids:
         parameters["KbIds"] = [args.kb_ids]
 
-    rows, failed = [], False
+    rows, failed, stopped = [], False, False
     for account in accounts:
         for region in regions:
+            if stopped:
+                rows.append((account, region, "-", "NOT STARTED: circuit breaker tripped"))
+                continue
             document = f"{prefix}-PatchWindowsInstance"
             if account != own_account:
                 # A shared document is started by the owner's ARN.
                 document = f"arn:{partition}:ssm:{region}:{own_account}:document/{document}"
             role = f"arn:{partition}:iam::{account}:role/{prefix}-patch-automation-role"
             try:
-                ssm = ssm_client(session, sts, partition, own_account, account, region, prefix)
-                online, offline = windows_nodes(ssm, args.target_tag)
-                if offline:
-                    print(f"{account} {region}: skipping {len(offline)} offline Windows node(s): {', '.join(offline)}")
-                if not online:
-                    rows.append((account, region, 0, "no online Windows nodes"))
-                for start in range(0, len(online), CHUNK):
-                    chunk = online[start:start + CHUNK]
+                ssm, ec2 = clients(session, sts, partition, own_account, account, region, prefix)
+                targets, notes = windows_nodes(ssm, ec2, args.target_tag)
+                for label, ids in notes:
+                    print(f"{account} {region}: skipping {len(ids)} node(s), {label}: {', '.join(ids)}")
+                if not targets:
+                    rows.append((account, region, 0, "no Windows nodes to patch"))
+                for index, start in enumerate(range(0, len(targets), CHUNK)):
+                    chunk = targets[start:start + CHUNK]
                     if args.dry_run:
                         rows.append((account, region, len(chunk), "dry run: " + ", ".join(chunk)))
+                        continue
+                    if stopped or paused():
+                        stopped = failed = True
+                        rows.append((account, region, len(chunk), "NOT STARTED: circuit breaker tripped"))
                         continue
                     execution_id = ssm.start_automation_execution(
                         DocumentName=document,
@@ -134,6 +172,8 @@ def run(args, session=None):
                         Targets=[{"Key": "ParameterValues", "Values": chunk}],
                         MaxConcurrency=args.max_concurrency,
                         MaxErrors=args.max_errors,
+                        # A rerun of the same run returns this execution instead of a second one.
+                        ClientToken=str(uuid.uuid5(uuid.NAMESPACE_URL, f"{run_id}#{account}#{region}#{index}")),
                     )["AutomationExecutionId"]
                     rows.append((account, region, len(chunk), execution_id))
                     table.put_item(Item=ledger.build_ledger_item(
@@ -176,7 +216,7 @@ def run(args, session=None):
 def main(argv=None):
     _, failed = run(parse_args(argv))
     if failed:
-        raise SystemExit("At least one account or region failed; see ERROR rows above.")
+        raise SystemExit("At least one account or region failed or was not started; see the rows above.")
 
 
 if __name__ == "__main__":

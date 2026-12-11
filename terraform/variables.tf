@@ -175,7 +175,7 @@ variable "isolation_stop_instance" {
 
 variable "patch_now_role_arn" {
   type        = string
-  description = "IAM role scripts/patch_now.py runs as (the GitHub Actions OIDC role of .github/workflows/patch-now.yml). Passed to member accounts through member_account_config, so their execution role also trusts it. Null: patch-now runs only in this account."
+  description = "IAM role scripts/patch_now.py runs as (the GitHub Actions OIDC role of .github/workflows/patch-now.yml). Passed to member accounts through member_account_config, which creates <prefix>-member-patch-now-role there, trusted by it alone. Null: patch-now runs only in this account."
   default     = null
 }
 
