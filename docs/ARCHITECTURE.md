@@ -149,7 +149,7 @@ A tag read error fails the guardrail step, which records the finding as
 
 ## Other deployments
 
-The registry can select one of the six owned playbooks or an explicitly
+The registry can select one of the seven owned playbooks or an explicitly
 authorized external SSM document. [Org mode](ORG_MODE.md) dispatches to roles
 in the finding's member account. The optional Wiz bridge imports ASFF into
 Security Hub, entering the same batch pipeline.

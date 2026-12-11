@@ -81,7 +81,7 @@ be a full SSM document ARN
 are rejected.
 
 **Trust model.** An external document runs with this deployment's
-privileges: `execute_remediation` can pass any of the six playbook
+privileges: `execute_remediation` can pass any of the seven playbook
 automation roles to SSM, so whoever can edit the document decides what
 runs with them. List only documents you control. External documents run
 for findings from the hub account only; in org mode the member execution

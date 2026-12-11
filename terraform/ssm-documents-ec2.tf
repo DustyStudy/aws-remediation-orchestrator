@@ -182,3 +182,150 @@ resource "aws_ssm_document" "isolate_compromised_instance" {
     ]
   })
 }
+
+# --- Windows emergency patching ---------------------------------------------
+# Suggested mode: "auto" with a tight rate limit, for an actively exploited
+# CVE. Installing updates can reboot the instance; RebootOption decides
+# whether that downtime happens now. scripts/patch_now.py also runs it
+# org-wide, rate-controlled. Takes InstanceId rather than ResourceArn because
+# a rate-controlled run hands each child an instance ID; execute_remediation
+# maps a finding's ARN to it.
+
+resource "aws_ssm_document" "patch_windows_instance" {
+  name            = "${local.name_prefix}-PatchWindowsInstance"
+  document_type   = "Automation"
+  document_format = "YAML"
+  permissions     = local.document_share
+  tags            = local.common_tags
+
+  content = yamlencode({
+    schemaVersion = "0.3"
+    description   = "Installs Windows updates on an SSM-managed Windows instance: the named KBs, or else everything the patch baseline approves."
+    assumeRole    = "{{ AutomationAssumeRole }}"
+    parameters = {
+      InstanceId = {
+        type           = "String"
+        description    = "ID of the Windows instance to patch."
+        allowedPattern = "^(i|mi)-[0-9a-f]{8,17}$"
+      }
+      KbIds = {
+        type           = "String"
+        description    = "Comma-separated KB IDs (KB5012345,KB5012346) to install now. Empty runs the patch baseline instead."
+        default        = ""
+        allowedPattern = "^$|^KB[0-9]{6,7}(,KB[0-9]{6,7})*$"
+      }
+      RebootOption = {
+        type          = "String"
+        description   = "RebootIfNeeded reboots when an update needs it (IIS is down meanwhile); NoReboot leaves the update pending until the next reboot."
+        default       = "RebootIfNeeded"
+        allowedValues = ["RebootIfNeeded", "NoReboot"]
+      }
+      FindingId = {
+        type        = "String"
+        description = "Finding ID, or the patch-now run, for traceability."
+        default     = "unspecified"
+      }
+      NotificationTopicArn = {
+        type    = "String"
+        default = aws_sns_topic.notifications.arn
+      }
+      AutomationAssumeRole = {
+        type    = "String"
+        default = module.playbook_roles.role_arns["patch_automation"]
+      }
+    }
+    mainSteps = [
+      {
+        # An instance SSM doesn't know (empty list) fails here too.
+        name   = "AssertSsmOnline"
+        action = "aws:assertAwsResourceProperty"
+        inputs = {
+          Service          = "ssm"
+          Api              = "DescribeInstanceInformation"
+          Filters          = [{ Key = "InstanceIds", Values = ["{{ InstanceId }}"] }]
+          PropertySelector = "$.InstanceInformationList[0].PingStatus"
+          DesiredValues    = ["Online"]
+        }
+      },
+      {
+        name   = "AssertWindows"
+        action = "aws:assertAwsResourceProperty"
+        inputs = {
+          Service          = "ssm"
+          Api              = "DescribeInstanceInformation"
+          Filters          = [{ Key = "InstanceIds", Values = ["{{ InstanceId }}"] }]
+          PropertySelector = "$.InstanceInformationList[0].PlatformType"
+          DesiredValues    = ["Windows"]
+        }
+      },
+      {
+        # The default Windows baseline approves updates only after 7 days, so
+        # RunPatchBaseline skips an out-of-band KB; named KBs install directly.
+        name   = "ChooseInstallPath"
+        action = "aws:branch"
+        inputs = {
+          Choices = [
+            {
+              NextStep = "InstallKbsNoReboot"
+              And = [
+                { Variable = "{{ KbIds }}", Contains = "KB" },
+                { Variable = "{{ RebootOption }}", StringEquals = "NoReboot" },
+              ]
+            },
+            { NextStep = "InstallKbs", Variable = "{{ KbIds }}", Contains = "KB" },
+          ]
+          Default = "RunPatchBaseline"
+        }
+      },
+      {
+        name           = "InstallKbs"
+        action         = "aws:runCommand"
+        timeoutSeconds = 7200
+        nextStep       = "NotifyStep"
+        inputs = {
+          DocumentName = "AWS-InstallWindowsUpdates"
+          InstanceIds  = ["{{ InstanceId }}"]
+          Parameters   = { Action = "Install", IncludeKbs = "{{ KbIds }}", AllowReboot = "True" }
+        }
+      },
+      {
+        name           = "InstallKbsNoReboot"
+        action         = "aws:runCommand"
+        timeoutSeconds = 7200
+        nextStep       = "NotifyStep"
+        inputs = {
+          DocumentName = "AWS-InstallWindowsUpdates"
+          InstanceIds  = ["{{ InstanceId }}"]
+          Parameters   = { Action = "Install", IncludeKbs = "{{ KbIds }}", AllowReboot = "False" }
+        }
+      },
+      {
+        name           = "RunPatchBaseline"
+        action         = "aws:runCommand"
+        timeoutSeconds = 7200
+        nextStep       = "NotifyStep"
+        inputs = {
+          DocumentName = "AWS-RunPatchBaseline"
+          InstanceIds  = ["{{ InstanceId }}"]
+          Parameters   = { Operation = "Install", RebootOption = "{{ RebootOption }}" }
+        }
+      },
+      {
+        name   = "NotifyStep"
+        action = "aws:executeAwsApi"
+        isEnd  = true
+        inputs = {
+          Service  = "sns"
+          Api      = "Publish"
+          TopicArn = "{{ NotificationTopicArn }}"
+          Subject  = "Windows instance {{ InstanceId }} patched"
+          Message  = <<-EOT
+            Installed Windows updates on {{ InstanceId }} (KBs: {{ KbIds }}; empty
+            means the patch baseline ran). RebootOption was {{ RebootOption }}.
+            Finding or run: {{ FindingId }}.
+          EOT
+        }
+      },
+    ]
+  })
+}

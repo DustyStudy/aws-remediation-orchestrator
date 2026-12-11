@@ -39,6 +39,10 @@ MEMBER_EXECUTION_ROLE_NAME = os.environ.get("MEMBER_EXECUTION_ROLE_NAME", "")
 OWNED_S3_DOCUMENT_NAME = os.environ.get(
     "OWNED_S3_DOCUMENT_NAME", "remediation-orchestrator-S3PublicAccessRemediation"
 )
+# This deployment's own patch document, which may outlast the poll.
+OWNED_PATCH_DOCUMENT_NAME = os.environ.get(
+    "OWNED_PATCH_DOCUMENT_NAME", "remediation-orchestrator-PatchWindowsInstance"
+)
 
 POLL_TIMEOUT_SECONDS = int(os.environ.get("POLL_TIMEOUT_SECONDS", "90"))
 POLL_INTERVAL_SECONDS = float(os.environ.get("POLL_INTERVAL_SECONDS", "3"))
@@ -57,6 +61,7 @@ def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
     document_name = _owned_s3_by_name(matched_policy["action_document"], context.invoked_function_arn)
 
     parameters = _document_parameters(finding, document_name)
+    owned_patch = document_name == OWNED_PATCH_DOCUMENT_NAME
 
     ssm = _ssm
     member = crossaccount.member_client_kwargs(
@@ -89,7 +94,10 @@ def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
         # Still running at the deadline: SSM carries on, so say so rather
         # than let the ledger read as a playbook that stopped.
         "execution_status": f"{status} (still running at poll deadline)" if deadline_hit else status,
-        "outcome": "executed" if status in SUCCESS_STATUSES else "failed",
+        # Patching outlasts the poll; one still running there has started,
+        # not failed (patch_now.py records its runs the same way).
+        "outcome": "executed" if status in SUCCESS_STATUSES
+        or (deadline_hit and owned_patch) else "failed",
         "deadline_hit": deadline_hit,
     }
 
@@ -114,6 +122,12 @@ def _document_parameters(finding: dict[str, Any], document_name: str) -> dict[st
             **base,
             "AccountId": [finding["account_id"]],
             "UserName": [finding.get("principal_user_name") or "unspecified"],
+        }
+    if document_name.endswith("PatchWindowsInstance"):
+        # Takes an instance ID, which is what a rate-controlled run passes.
+        return {
+            "InstanceId": [finding["resource_arn"].rsplit("/", 1)[-1]],
+            "FindingId": [finding["finding_id"]],
         }
     if document_name.endswith("RevokeRoleSessions"):
         return {
