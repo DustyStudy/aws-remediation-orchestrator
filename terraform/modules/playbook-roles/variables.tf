@@ -24,8 +24,9 @@ variable "hub" {
   type = object({
     execute_remediation_role_arn = string
     check_guardrails_role_arn    = string
+    patch_now_role_arn           = optional(string)
   })
-  description = "Set in a member account, from the hub's member_account_config output. Adds the two roles the hub's Lambda functions assume to run playbooks and read resource tags here. Leave null in the hub account itself."
+  description = "Set in a member account, from the hub's member_account_config output. Adds the two roles the hub's Lambda functions assume to run playbooks and read resource tags here; patch_now_role_arn, if set, adds a third role only it can assume, which can start only PatchWindowsInstance (scripts/patch_now.py). Leave null in the hub account itself."
   default     = null
 }
 

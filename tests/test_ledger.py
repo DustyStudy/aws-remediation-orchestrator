@@ -50,6 +50,23 @@ def test_build_ledger_item_handles_missing_execution_fields():
     )
     assert item["execution_id"] == ""
     assert item["execution_status"] == ""
+    assert "rerouted_from_account_id" not in item
+    assert "mode_forced_by" not in item
+
+
+def test_build_ledger_item_records_a_rerouted_finding():
+    item = ledger.build_ledger_item(
+        finding={**FINDING, "rerouted_from_account_id": "111111111111"},
+        policy={**POLICY, "mode": "approval_required", "mode_forced_by": "rerouted_finding"},
+        guardrail_result={"allowed": True, "reason": None},
+        outcome="executed",
+        decided_by="approver",
+        execution_id="exec-1",
+        execution_status="Success",
+        timestamp="2026-09-22T00:00:00+00:00",
+    )
+    assert item["rerouted_from_account_id"] == "111111111111"
+    assert item["mode_forced_by"] == "rerouted_finding"
 
 
 def _item(outcome, **overrides):

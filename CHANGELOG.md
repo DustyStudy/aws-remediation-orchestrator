@@ -6,6 +6,63 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- `PatchWindowsInstance` playbook: checks the node is SSM-managed, online
+  and Windows, then installs the given KBs (`AWS-InstallWindowsUpdates`) or
+  runs the patch baseline (`AWS-RunPatchBaseline`). Own least-privilege role
+  `<prefix>-patch-automation-role`, shared to member accounts like the
+  other playbooks.
+- "Patch now": `.github/workflows/patch-now.yml` (manual, OIDC, `patch-now`
+  environment, dry run by default) runs `scripts/patch_now.py`, which starts
+  rate-controlled runs of the playbook on every Windows node in the hub and
+  member accounts, honours the circuit breaker and writes ledger items
+  (`generator_id` `patch_now`).
+- `scripts/patch_now.py` lists, per account and region, Windows EC2
+  instances SSM does not manage (so not patched), with a total and a
+  `GITHUB_STEP_SUMMARY` table, on every run including dry runs. Exit code
+  unchanged.
+- Example policy `inspector-iis-cve-2026-105519` for the actively exploited
+  IIS RCE CVE-2026-105519.
+- `modules/wiz-finding-bridge`: optional `vulnerability_id_field_path`,
+  `resource_region_field_path` and `resource_account_field_path` (default
+  `null`, off). A resolved CVE becomes `Vulnerabilities[0].Id`, so a
+  `vulnerability_id` policy can match Wiz findings; see the
+  `wiz-iis-cve-2026-105519` example in `docs/POLICY_REGISTRY.md`. Values are
+  checked against strict patterns first.
+
+### Changed
+- `modules/playbook-roles`: with `hub.patch_now_role_arn` set, creates
+  `<prefix>-member-patch-now-role`, trusted only by that role, which can
+  start only `PatchWindowsInstance` as only the patch role. The member
+  execution role may also pass the patch role. Apply the module in each
+  member account before the hub. New root variable `patch_now_role_arn`.
+- `execute_remediation` records a `PatchWindowsInstance` run still going at
+  its poll deadline as `executed` (status says still running), not `failed`.
+- `modules/wiz-finding-bridge`: new `ec2_target_account_ids` (default `[]`).
+  When the value at `resource_id_field_path` is an EC2 instance ARN (or a
+  bare instance id with the new region and account paths) in the bridge's
+  region and a listed account, the imported resource is `AwsEc2Instance`
+  instead of `Other`. With the default, nothing changes.
+- `asff.normalize` raises `MalformedFindingError` for a missing or
+  non-string `Resources[0].Id` instead of a `KeyError`/`AttributeError`.
+- `lookup_policy` runs an `auto` policy as `approval_required` for a
+  rerouted Wiz finding (`rerouted_from_account_id` set); the ledger records
+  `rerouted_from_account_id` and `mode_forced_by`.
+- `asff.normalize` routes a Wiz bridge finding to the instance's account
+  instead of `AwsAccountId`, which a default-product import must set to the
+  importer. It does so only when `AwsAccountId` and the default product are
+  both the hub's own account (`normalize_finding` and `record_timeout` pass
+  it from their function ARN), the generator is `wiz/`, and the resource is
+  `AwsEc2Instance` with a strict instance ARN in the finding's partition and
+  region. A member account's own import cannot target another member.
+  Accounts not onboarded are still blocked. Anyone allowed
+  `BatchImportFindings` in the hub, or holding the webhook URL, can request
+  remediation of an instance in a listed account. A request for another
+  account always needs approval; one for an instance in the hub's own
+  account (if the hub is listed) follows the policy's mode, so keep Wiz
+  policies `approval_required`. A workflow timeout's ledger row keeps
+  `rerouted_from_account_id` but not `mode_forced_by`.
+
 ### Security
 - CI installs Terraform 1.17.2 instead of the newest release at run time
   (`terraform_version` in `lint-and-scan.yml`), after an unconfirmed

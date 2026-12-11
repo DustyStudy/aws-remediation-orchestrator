@@ -39,5 +39,10 @@ def handler(event: dict[str, Any], _context: Any) -> dict[str, Any]:
         finding["severity_label"], matched.get("severity_threshold")
     ):
         matched = {**matched, "mode": "ignore"}
+    elif effective_mode == "auto" and finding.get("rerouted_from_account_id"):
+        # A Wiz bridge finding aimed at another account came through a
+        # self-import anyone with BatchImportFindings in the hub can make,
+        # so a person approves it first.
+        matched = {**matched, "mode": "approval_required", "mode_forced_by": "rerouted_finding"}
 
     return {"finding": finding, "policy": matched}

@@ -78,14 +78,15 @@ SSM Automation ◀── assume member-execution-role ◀───── execute
 
 | Role (in the member account) | Trusted by | Can |
 |---|---|---|
-| `<prefix>-member-execution-role` | The hub's `execute_remediation` function role only | Start the hub's shared playbook documents, poll them, and pass the six playbook roles to SSM |
+| `<prefix>-member-execution-role` | The hub's `execute_remediation` function role only | Start the hub's shared playbook documents, poll them, and pass the seven playbook roles to SSM |
+| `<prefix>-member-patch-now-role` (only with `patch_now_role_arn`) | That role only (`scripts/patch_now.py`) | Start only `PatchWindowsInstance`, pass only the patch role, list SSM-managed nodes and read instance tags |
 | `<prefix>-member-guardrails-role` | The hub's `check_guardrails` function role only | `tag:GetResources`, and `iam:ListUserTags`/`iam:ListRoleTags` to read `do-not-remediate` on the IAM user or role a credential playbook would change |
-| `<prefix>-*-automation-role` (six) | `ssm.amazonaws.com` | The same permissions as in the hub, scoped to the member account, plus publish to the hub's notifications topic |
+| `<prefix>-*-automation-role` (seven) | `ssm.amazonaws.com` | The same permissions as in the hub, scoped to the member account, plus publish to the hub's notifications topic |
 
 The hub's topic policy and data key policy allow the member playbook
-roles, and only those, to publish results. They name the six roles
+roles, and only those, to publish results. They name the seven roles
 exactly (`<prefix>-s3-automation-role`, `-credentials-`, `-sg-`,
-`-isolation-`, `-stale-keys-` and `-revoke-sessions-automation-role`),
+`-isolation-`, `-stale-keys-`, `-revoke-sessions-` and `-patch-automation-role`),
 so another role a member account creates under a similar name cannot
 publish approval or result emails or use the data key.
 
@@ -109,5 +110,15 @@ publish approval or result emails or use the data key.
 - **Explicit account list.** Documents are shared by account ID, so a new
   account needs adding to `org_member_account_ids` and the roles applying
   there. Until then its findings are recorded as `account_not_onboarded`.
+- **Wiz bridge findings target member instances.** `modules/wiz-finding-bridge`
+  imports into the hub with the hub's `AwsAccountId`, so a `wiz/` finding
+  from the hub's own default product whose resource is an `AwsEc2Instance`
+  ARN in the hub's partition and region runs in that instance's account.
+  Anyone allowed `securityhub:BatchImportFindings` in the hub, or holding
+  the webhook URL, can therefore request remediation in a member account.
+  The controls: the bridge names only instances in `ec2_target_account_ids`
+  (empty by default); a rerouted finding is never run unattended (`auto`
+  becomes `approval_required`, recorded as `mode_forced_by` in the ledger);
+  and accounts outside `org_member_account_ids` are `account_not_onboarded`.
 - **The management account** is best left out. Its findings are then
   logged and never acted on.

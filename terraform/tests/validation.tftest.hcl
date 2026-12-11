@@ -160,17 +160,17 @@ run "buckets_deny_insecure_transport_and_org_mode_names_exact_roles" {
   }
   assert {
     condition = sort(one([for s in jsondecode(aws_sns_topic_policy.notifications.policy).Statement : s if s.Sid == "AllowMemberPlaybookPublish"]).Condition.ArnLike["aws:PrincipalArn"]) == sort([
-      for role in ["s3", "credentials", "sg", "isolation", "stale-keys", "revoke-sessions"] :
+      for role in ["s3", "credentials", "sg", "isolation", "stale-keys", "revoke-sessions", "patch"] :
       "arn:aws:iam::*:role/remediation-orchestrator-${role}-automation-role"
     ])
-    error_message = "Member publish rights must name exactly the six automation roles, not a role-name pattern."
+    error_message = "Member publish rights must name exactly the seven automation roles, not a role-name pattern."
   }
   assert {
     condition = sort(one([for s in jsondecode(aws_kms_key.data.policy).Statement : s if s.Sid == "AllowMemberPlaybookNotify"]).Condition.ArnLike["aws:PrincipalArn"]) == sort([
-      for role in ["s3", "credentials", "sg", "isolation", "stale-keys", "revoke-sessions"] :
+      for role in ["s3", "credentials", "sg", "isolation", "stale-keys", "revoke-sessions", "patch"] :
       "arn:aws:iam::*:role/remediation-orchestrator-${role}-automation-role"
     ])
-    error_message = "The data key must allow exactly the six member automation roles."
+    error_message = "The data key must allow exactly the seven member automation roles."
   }
 }
 
@@ -185,5 +185,36 @@ run "s3_public_access_document_passes_the_bucket_owner_to_its_script" {
       && step.inputs.InputPayload.AccountId == "{{ AccountId }}"
     ])
     error_message = "PutPublicAccessBlock must run put_public_access_block.py with AccountId in its InputPayload."
+  }
+}
+
+run "patch_windows_document_asserts_then_branches_on_kb_ids" {
+  command = apply
+  assert {
+    condition = [
+      for step in yamldecode(aws_ssm_document.patch_windows_instance.content).mainSteps : step.name
+    ] == ["AssertSsmOnline", "AssertWindows", "ChooseInstallPath", "InstallKbs", "InstallKbsNoReboot", "RunPatchBaseline", "NotifyStep"]
+    error_message = "PatchWindowsInstance must check the node before it branches to an install step."
+  }
+  assert {
+    condition = alltrue([
+      for step in yamldecode(aws_ssm_document.patch_windows_instance.content).mainSteps :
+      step.name != "ChooseInstallPath" || (
+        step.inputs.Default == "RunPatchBaseline"
+        && [for c in step.inputs.Choices : c.NextStep] == ["InstallKbsNoReboot", "InstallKbs"]
+      )
+    ])
+    error_message = "Named KBs must install directly; only an empty KbIds may fall through to the patch baseline."
+  }
+  assert {
+    condition = { for step in yamldecode(aws_ssm_document.patch_windows_instance.content).mainSteps :
+      step.name => [step.inputs.DocumentName, try(step.inputs.Parameters.AllowReboot, step.inputs.Parameters.RebootOption)]
+      if step.action == "aws:runCommand"
+      } == {
+      InstallKbs         = ["AWS-InstallWindowsUpdates", "True"]
+      InstallKbsNoReboot = ["AWS-InstallWindowsUpdates", "False"]
+      RunPatchBaseline   = ["AWS-RunPatchBaseline", "{{ RebootOption }}"]
+    }
+    error_message = "Each install step must run the right AWS document with the right reboot setting."
   }
 }

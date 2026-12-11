@@ -67,7 +67,7 @@ match runs automatically, waits for a human, only logs what it would do,
 or is ignored. A **circuit breaker and per-policy rate limit** cap how
 much damage a misconfigured detector (or this system itself) can do.
 Decisions and handled failures are written to an **audit ledger** that
-exports as compliance evidence. It ships six playbooks and can dispatch
+exports as compliance evidence. It ships seven playbooks and can dispatch
 to a playbook owned by another deployment via
 `external_ssm_document_arns`. See
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full picture.
@@ -100,6 +100,7 @@ The suggested mode is what `terraform.tfvars.example` seeds.
 | `DeactivateStaleAccessKeys` | Deactivates only the user's keys older than 90 days or unused for 45 (Security Hub IAM.3 / IAM.22). | `approval_required` |
 | `RevokeRoleSessions` | Adds the `AWSRevokeOlderSessions` deny (same as the console's "Revoke active sessions") to the role in a GuardDuty credential finding, so stolen role credentials stop working. New sessions still work. | `approval_required` |
 | `IsolateCompromisedInstance` | Snapshots the instance's volumes, then moves every network interface to a per-VPC isolation security group with no inbound or outbound rules. Can also stop it. Runs on GuardDuty instance findings and on Amazon Inspector findings for chosen CVEs, such as php2shell, on an instance that can't be patched yet. | `approval_required` |
+| `PatchWindowsInstance` | Checks the node is SSM-managed, online and Windows, then installs the given KBs (`AWS-InstallWindowsUpdates`) or, with none given, runs the patch baseline (`AWS-RunPatchBaseline`). Reboots if needed unless `RebootOption=NoReboot`. Runs on Amazon Inspector findings for a chosen CVE, and org-wide from the [Patch now](docs/OPERATIONS.md#patch-now) workflow. | `auto` (rate-limited) |
 
 ## Operating approvals and recovering failures
 
@@ -233,7 +234,7 @@ aws-remediation-orchestrator/
 │   │   ├── normalize_finding/  lookup_policy/  check_guardrails/
 │   │   ├── request_approval/   approval_callback/  execute_remediation/
 │   │   └── record_ledger/      record_timeout/  export_evidence/
-│   ├── ssm-documents*.tf        # the six playbooks this repo owns
+│   ├── ssm-documents*.tf        # the seven playbooks this repo owns
 │   ├── ssm-documents/scripts/   # their inline aws:executeScript steps
 │   ├── modules/playbook-roles/  # the playbooks' IAM roles; also applied in member accounts (org mode)
 │   ├── modules/wiz-finding-bridge/  # optional Wiz webhook intake
@@ -245,6 +246,7 @@ aws-remediation-orchestrator/
 │   └── terraform.tfvars.example
 ├── examples/org-mode/           # hub and two member accounts, with a live test script
 ├── scripts/decide.py            # approver CLI: IAM-signed approve/deny
+├── scripts/patch_now.py         # org-wide emergency Windows patching (Patch now workflow)
 ├── tests/                       # pytest unit tests
 └── docs/
     ├── ARCHITECTURE.md

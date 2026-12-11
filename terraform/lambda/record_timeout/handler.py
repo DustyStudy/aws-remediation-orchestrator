@@ -68,7 +68,7 @@ def _recorded_during(table: Any, execution_arn: str, finding_id: str, start: str
         query_kwargs["ExclusiveStartKey"] = response["LastEvaluatedKey"]
 
 
-def handler(event: dict[str, Any], _context: Any) -> dict[str, Any]:
+def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
     detail = event.get("detail") or {}
     if detail.get("status") != "TIMED_OUT" or detail.get("stateMachineArn") != STATE_MACHINE_ARN:
         return {"recorded": [], "already_recorded": [], "ignored": True}
@@ -82,7 +82,8 @@ def handler(event: dict[str, Any], _context: Any) -> dict[str, Any]:
 
     table = _dynamodb.Table(LEDGER_TABLE_NAME)
     recorded, already = [], []
-    for item in batch.normalize_event(_execution_input(detail)):
+    # Same hub account as normalize_finding, so the timed-out item names the same account.
+    for item in batch.normalize_event(_execution_input(detail), batch.hub_account_id(context)):
         finding = item["finding"]
         if _recorded_during(table, execution_arn, finding["finding_id"], window_start, window_stop):
             already.append(finding["finding_id"])
