@@ -69,6 +69,9 @@ follow [Semantic Versioning](https://semver.org/).
   [report](https://www.aikido.dev/blog/stolen-hashicorp-release-keys-users-at-risk)
   that HashiCorp release-signing keys were exposed. Dependabot does not
   bump this input; raise it by hand (SR-3, SR-4, SR-11, CM-2, CM-3, SI-7).
+- `terraform/.terraform.lock.hcl` is committed: CI resolves aws 6.75.0,
+  archive 2.8.1 and random 3.9.1 (all released before 2026-12-05) with
+  hashes for four platforms, and TFLint is pinned to v0.66.0.
 
 ## [2.2.0] - 2026-12-01
 
