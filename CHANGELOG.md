@@ -63,6 +63,13 @@ follow [Semantic Versioning](https://semver.org/).
   policies `approval_required`. A workflow timeout's ledger row keeps
   `rerouted_from_account_id` but not `mode_forced_by`.
 
+### Security
+- CI installs Terraform 1.17.2 instead of the newest release at run time
+  (`terraform_version` in `lint-and-scan.yml`), after an unconfirmed
+  [report](https://www.aikido.dev/blog/stolen-hashicorp-release-keys-users-at-risk)
+  that HashiCorp release-signing keys were exposed. Dependabot does not
+  bump this input; raise it by hand (SR-3, SR-4, SR-11, CM-2, CM-3, SI-7).
+
 ## [2.2.0] - 2026-12-01
 
 Upgrade notes: drain executions waiting for approval before applying (an
