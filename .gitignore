@@ -1,6 +1,8 @@
 # Terraform
 .terraform/
 .terraform.lock.hcl
+# CI's root module: lock committed so providers resolve to reviewed versions
+!/terraform/.terraform.lock.hcl
 *.tfstate
 *.tfstate.*
 crash.log
