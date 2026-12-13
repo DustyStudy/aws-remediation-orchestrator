@@ -3,6 +3,7 @@
 [![Lint and Security Scan](https://github.com/DustyStudy/aws-remediation-orchestrator/actions/workflows/lint-and-scan.yml/badge.svg)](https://github.com/DustyStudy/aws-remediation-orchestrator/actions/workflows/lint-and-scan.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![AWS](https://img.shields.io/badge/AWS-partition--aware%20(GovCloud%20not%20live--tested)-orange)](docs/PROOF.md)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/DustyStudy/aws-remediation-orchestrator/badge)](https://scorecard.dev/viewer/?uri=github.com/DustyStudy/aws-remediation-orchestrator)
 
 An event-driven engine that turns AWS Security Hub findings into
 **governed, auditable** remediation - policy-driven routing, blast-radius
