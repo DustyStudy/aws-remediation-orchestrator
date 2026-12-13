@@ -71,3 +71,17 @@ run "member_patch_now_role_is_trusted_only_by_the_patch_now_role" {
     error_message = "The member execution role must not gain patch-now's node listing."
   }
 }
+
+run "automation_roles_trust_only_this_accounts_executions" {
+  command = apply
+  module {
+    source = "./modules/playbook-roles"
+  }
+  assert {
+    condition = alltrue([for role in [aws_iam_role.s3_automation, aws_iam_role.patch_automation, aws_iam_role.revoke_sessions_automation] :
+      jsondecode(role.assume_role_policy).Statement[0].Condition.StringEquals["aws:SourceAccount"] == "222222222222" &&
+      jsondecode(role.assume_role_policy).Statement[0].Condition.ArnLike["aws:SourceArn"] == "arn:aws:ssm:*:222222222222:automation-execution/*"
+    ])
+    error_message = "Automation role trust must carry the confused-deputy conditions for this account."
+  }
+}

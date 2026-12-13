@@ -49,7 +49,9 @@ jobs:
     name: Patch Windows nodes
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # Require a reviewer on this environment so one person can't start it alone.
+    # The role trusts only this environment's OIDC subject. Give the
+    # environment a required reviewer, prevent self-review and main-only
+    # deployment branches (docs/OPERATIONS.md "Patch now").
     environment: patch-now
     permissions:
       id-token: write
@@ -72,6 +74,14 @@ jobs:
 
       - name: Install dependencies
         run: pip install --require-hashes -r requirements-dev.txt
+
+      - name: Use FIPS endpoints in GovCloud
+        env:
+          ROLE_ARN: ${{ vars.PATCH_NOW_ROLE_ARN }}
+        run: |
+          if [ "$(echo "$ROLE_ARN" | cut -d: -f2)" = "aws-us-gov" ]; then
+            echo "AWS_USE_FIPS_ENDPOINT=true" >> "$GITHUB_ENV"
+          fi
 
       - name: Configure AWS credentials (OIDC)
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2

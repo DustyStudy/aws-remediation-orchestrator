@@ -23,6 +23,12 @@ locals {
       Effect    = "Allow"
       Principal = { Service = "ssm.amazonaws.com" }
       Action    = "sts:AssumeRole"
+      # Confused-deputy guard: only automation executions in this account
+      # (AWS Systems Manager User Guide, "Configure a service role for Automation").
+      Condition = {
+        StringEquals = { "aws:SourceAccount" = local.account_id }
+        ArnLike      = { "aws:SourceArn" = "${local.arn_prefix}:ssm:*:${local.account_id}:automation-execution/*" }
+      }
     }]
   })
 

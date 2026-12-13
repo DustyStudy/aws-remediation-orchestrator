@@ -173,8 +173,28 @@ account and the member accounts, for example CVE-2026-105519 (IIS RCE).
 
 Setup: repository variables `PATCH_NOW_ROLE_ARN`, `AWS_REGION` (the hub
 region), `PATCH_NOW_ACCOUNTS` (comma-separated member account IDs) and
-optionally `NAME_PREFIX`; a `patch-now` environment with required reviewers.
-The OIDC role, in the hub account, needs `ssm:GetParameter` on the circuit
+optionally `NAME_PREFIX`; and a `patch-now` environment
+(Settings > Environments) with:
+
+- at least one required reviewer;
+- "Prevent self-review" on, so the person who starts a run can't approve it;
+- deployment branches set to selected branches, `main` only.
+
+AWS enforces these only through the role's trust, so ship the role with
+the module: set `patch_now_github_repository = { owner = "<owner>", name = "<repo>" }` in the
+hub. It creates `<prefix>-patch-now-role`, trusted only for the GitHub
+OIDC subject `repo:<owner>/<repo>:environment:patch-now` with audience
+`sts.amazonaws.com`, so only a job in that environment (after its
+reviewer and branch checks) can assume it. The account must already have
+the `token.actions.githubusercontent.com` OIDC identity provider. Set
+`PATCH_NOW_ROLE_ARN` to the `patch_now_role_arn` output. If your
+organization customizes the OIDC subject claim template, the subject
+differs; manage the role yourself and set `patch_now_role_arn` instead,
+keeping the same environment condition. When the role ARN's partition is
+`aws-us-gov`, the workflow sets `AWS_USE_FIPS_ENDPOINT=true`.
+
+Either way, the OIDC role, in the hub account, needs (the module's role
+has exactly these) `ssm:GetParameter` on the circuit
 breaker and `kms:Decrypt` on the data key, `dynamodb:Query` and `dynamodb:PutItem` on the ledger
 table (and the data key for it), `ssm:DescribeInstanceInformation`,
 `ec2:DescribeInstances`, `ssm:StartAutomationExecution` on the

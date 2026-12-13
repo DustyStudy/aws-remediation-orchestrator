@@ -85,9 +85,10 @@ binding). #6 and #10 are upgrade steps, documented in OPERATIONS.md.
 | ID | Severity | Item | Why not fixed in 2.2.0 |
 |---|---|---|---|
 | X1 | low | Step Functions execution history uses an AWS-owned key, not a CMK | Needs `encryption_configuration`, which raises the aws provider floor above `>= 5.0` |
-| X2 | low | GovCloud: no FIPS endpoints set for the Lambdas; live record covers commercial only | Can't be verified without a GovCloud account; enabling FIPS globally could break clients without a FIPS endpoint |
+| X2 | low | GovCloud: no FIPS endpoints set for the Lambdas (the patch-now workflow sets `AWS_USE_FIPS_ENDPOINT` for an `aws-us-gov` role since 2026-12-13); live record covers commercial only | Can't be verified without a GovCloud account; enabling FIPS globally could break clients without a FIPS endpoint |
 | X3 | low | Ledger table has no deletion protection | Conflicts with the documented `terraform destroy` teardown; owner decision |
-| X4 | low | SSM automation role trust has no `aws:SourceArn`/`SourceAccount` | Unverified against live SSM; a wrong condition breaks every playbook |
+| X4 | low | ~~SSM automation role trust has no `aws:SourceArn`/`SourceAccount`~~ Fixed after 2.2.0 (security review 2026-12-13): `StringEquals aws:SourceAccount` and `ArnLike aws:SourceArn = arn:<partition>:ssm:*:<account>:automation-execution/*`, the form the SSM User Guide documents | Still not live-tested; if a playbook fails with AccessDenied on AssumeRole, check this condition first |
+| X7 | low | patch-now OIDC role trust was left to the operator | Fixed (security review 2026-12-13): `patch_now_github_repository` ships the role, trusted only for the `patch-now` environment's OIDC subject. The environment's reviewer, prevent-self-review and `main`-only branch settings are GitHub settings the owner must set (OPERATIONS.md); not live-tested |
 | X5 | low | `scripts/decide.py` signs a request to any `*.execute-api.*` host in a link | A spoofed link leaks the access key ID and session token, not the secret key; the request can't be reused |
 | X6 | low | A deny sent with a leaked task token records an unverified `decided_by` (Codex #7) | Fails safe (nothing runs); only the audit attribution of that deny is affected |
 
@@ -101,7 +102,7 @@ binding). #6 and #10 are upgrade steps, documented in OPERATIONS.md.
 - **Approval verification fails closed.** In-flight approvals from the old
   definition are blocked as `approval_not_verified`; drain before upgrading.
 - **Not done:** live AWS testing (needs approval), Step Functions CMK,
-  GovCloud FIPS, ledger deletion protection (X1-X4).
+  GovCloud FIPS, ledger deletion protection (X1-X3; X4 fixed later).
 - Checkov, tflint, Trivy and Gitleaks run in CI, not locally (owner's standing rule).
 - Fixes ran as three parallel branches with disjoint file ownership
   (`rc-guardrails`, `rc-ledger`, `rc-iac`) plus one review-fix batch, all merged into `release/2.2.0`.
