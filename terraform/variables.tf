@@ -180,13 +180,16 @@ variable "patch_now_role_arn" {
 }
 
 variable "patch_now_github_repository" {
-  type        = string
-  description = "GitHub repository (owner/name, exact case: the OIDC subject match is case-sensitive) whose .github/workflows/patch-now.yml may assume <prefix>-patch-now-role, only from a job in its patch-now environment. Needs the account's token.actions.githubusercontent.com OIDC provider. Null: no role is created."
+  type = object({
+    owner = string
+    name  = string
+  })
+  description = "GitHub repository (owner and name, exact case: the OIDC subject match is case-sensitive) whose .github/workflows/patch-now.yml may assume <prefix>-patch-now-role, only from a job in its patch-now environment. Needs the account's token.actions.githubusercontent.com OIDC provider. Null: no role is created."
   default     = null
 
   validation {
-    condition     = var.patch_now_github_repository == null || can(regex("^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$", var.patch_now_github_repository))
-    error_message = "patch_now_github_repository must be owner/name."
+    condition     = var.patch_now_github_repository == null || can(regex("^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$", "${var.patch_now_github_repository.owner}/${var.patch_now_github_repository.name}"))
+    error_message = "patch_now_github_repository must be a GitHub owner and repository name."
   }
 }
 

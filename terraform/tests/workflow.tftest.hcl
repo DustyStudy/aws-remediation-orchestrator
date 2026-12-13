@@ -184,7 +184,7 @@ run "patch_now_role_is_not_created_by_default" {
 run "patch_now_role_trusts_only_the_patch_now_environment" {
   command = apply
   variables {
-    patch_now_github_repository = "example-org/aws-remediation-orchestrator"
+    patch_now_github_repository = { owner = "example-org", name = "aws-remediation-orchestrator" }
   }
   assert {
     condition     = jsondecode(aws_iam_role.patch_now[0].assume_role_policy).Statement[0].Principal.Federated == "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com"
@@ -203,7 +203,7 @@ run "patch_now_role_trusts_only_the_patch_now_environment" {
 run "patch_now_repository_must_be_owner_slash_name" {
   command = plan
   variables {
-    patch_now_github_repository = "not a repo"
+    patch_now_github_repository = { owner = "not an owner", name = "repo" }
   }
   expect_failures = [var.patch_now_github_repository]
 }

@@ -181,7 +181,7 @@ optionally `NAME_PREFIX`; and a `patch-now` environment
 - deployment branches set to selected branches, `main` only.
 
 AWS enforces these only through the role's trust, so ship the role with
-the module: set `patch_now_github_repository = "<owner>/<repo>"` in the
+the module: set `patch_now_github_repository = { owner = "<owner>", name = "<repo>" }` in the
 hub. It creates `<prefix>-patch-now-role`, trusted only for the GitHub
 OIDC subject `repo:<owner>/<repo>:environment:patch-now` with audience
 `sts.amazonaws.com`, so only a job in that environment (after its

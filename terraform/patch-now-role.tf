@@ -29,7 +29,7 @@ resource "aws_iam_role" "patch_now" {
       Condition = {
         StringEquals = {
           "${local.github_oidc_host}:aud" = "sts.amazonaws.com"
-          "${local.github_oidc_host}:sub" = "repo:${var.patch_now_github_repository}:environment:patch-now"
+          "${local.github_oidc_host}:sub" = "repo:${var.patch_now_github_repository.owner}/${var.patch_now_github_repository.name}:environment:patch-now"
         }
       }
     }]
