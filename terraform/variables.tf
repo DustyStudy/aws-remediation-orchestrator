@@ -175,8 +175,19 @@ variable "isolation_stop_instance" {
 
 variable "patch_now_role_arn" {
   type        = string
-  description = "IAM role scripts/patch_now.py runs as (the GitHub Actions OIDC role of .github/workflows/patch-now.yml). Passed to member accounts through member_account_config, which creates <prefix>-member-patch-now-role there, trusted by it alone. Null: patch-now runs only in this account."
+  description = "IAM role scripts/patch_now.py runs as, if you manage it outside this module. Passed to member accounts through member_account_config, which creates <prefix>-member-patch-now-role there, trusted by it alone. Null: the role patch_now_github_repository creates, if any; otherwise patch-now runs only in this account."
   default     = null
+}
+
+variable "patch_now_github_repository" {
+  type        = string
+  description = "GitHub repository (owner/name) whose .github/workflows/patch-now.yml may assume <prefix>-patch-now-role, only from a job in its patch-now environment. Needs the account's token.actions.githubusercontent.com OIDC provider. Null: no role is created."
+  default     = null
+
+  validation {
+    condition     = var.patch_now_github_repository == null || can(regex("^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$", var.patch_now_github_repository))
+    error_message = "patch_now_github_repository must be owner/name."
+  }
 }
 
 variable "stale_key_max_age_days" {

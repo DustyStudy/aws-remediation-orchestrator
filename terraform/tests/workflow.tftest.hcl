@@ -172,3 +172,38 @@ run "execution_timeout_rejects_too_short_values" {
   }
   expect_failures = [var.execution_timeout_seconds]
 }
+
+run "patch_now_role_is_not_created_by_default" {
+  command = plan
+  assert {
+    condition     = length(aws_iam_role.patch_now) == 0
+    error_message = "No patch-now role without patch_now_github_repository."
+  }
+}
+
+run "patch_now_role_trusts_only_the_patch_now_environment" {
+  command = apply
+  variables {
+    patch_now_github_repository = "example-org/aws-remediation-orchestrator"
+  }
+  assert {
+    condition     = jsondecode(aws_iam_role.patch_now[0].assume_role_policy).Statement[0].Principal.Federated == "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com"
+    error_message = "The patch-now role must trust the account's GitHub OIDC provider."
+  }
+  assert {
+    condition     = jsondecode(aws_iam_role.patch_now[0].assume_role_policy).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:aud"] == "sts.amazonaws.com" && jsondecode(aws_iam_role.patch_now[0].assume_role_policy).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:sub"] == "repo:example-org/aws-remediation-orchestrator:environment:patch-now"
+    error_message = "The patch-now role must trust only the repository's patch-now environment."
+  }
+  assert {
+    condition     = output.member_account_config.hub.patch_now_role_arn == aws_iam_role.patch_now[0].arn
+    error_message = "Members must trust the created patch-now role."
+  }
+}
+
+run "patch_now_repository_must_be_owner_slash_name" {
+  command = plan
+  variables {
+    patch_now_github_repository = "not a repo"
+  }
+  expect_failures = [var.patch_now_github_repository]
+}

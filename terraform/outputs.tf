@@ -51,6 +51,11 @@ output "playbook_document_names" {
   description = "SSM Automation document names of the playbooks this module owns, for a policy item's action_document."
 }
 
+output "patch_now_role_arn" {
+  value       = local.patch_now_role_arn
+  description = "The role .github/workflows/patch-now.yml assumes: the repository variable PATCH_NOW_ROLE_ARN. Null when neither patch_now_role_arn nor patch_now_github_repository is set."
+}
+
 output "member_account_config" {
   value = {
     name_prefix            = local.name_prefix
@@ -60,7 +65,7 @@ output "member_account_config" {
     hub = {
       execute_remediation_role_arn = aws_iam_role.execute_remediation.arn
       check_guardrails_role_arn    = aws_iam_role.check_guardrails.arn
-      patch_now_role_arn           = var.patch_now_role_arn
+      patch_now_role_arn           = local.patch_now_role_arn
     }
   }
   description = "Inputs for modules/playbook-roles in a member account (org mode). Each key is that module's variable of the same name."

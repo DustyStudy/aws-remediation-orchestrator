@@ -6,6 +6,16 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+- `patch_now_github_repository` creates the patch-now OIDC role, trusted only
+  for the repository's `patch-now` environment subject (`aud`
+  `sts.amazonaws.com`). OPERATIONS.md lists the environment settings it
+  relies on: required reviewer, prevent self-review, `main` only.
+- Playbook automation role trust adds `aws:SourceAccount` and
+  `aws:SourceArn` (`automation-execution/*` in the same account).
+- patch-now sets `AWS_USE_FIPS_ENDPOINT=true` for an `aws-us-gov` role.
+- README badge no longer claims GovCloud was live-tested.
+
 ### Added
 - `PatchWindowsInstance` playbook: checks the node is SSM-managed, online
   and Windows, then installs the given KBs (`AWS-InstallWindowsUpdates`) or

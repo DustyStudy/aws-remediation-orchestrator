@@ -2,7 +2,7 @@
 
 [![Lint and Security Scan](https://github.com/DustyStudy/aws-remediation-orchestrator/actions/workflows/lint-and-scan.yml/badge.svg)](https://github.com/DustyStudy/aws-remediation-orchestrator/actions/workflows/lint-and-scan.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![AWS](https://img.shields.io/badge/AWS-Commercial%20%2B%20GovCloud-orange)](docs/PROOF.md)
+[![AWS](https://img.shields.io/badge/AWS-partition--aware%20(GovCloud%20not%20live--tested)-orange)](docs/PROOF.md)
 
 An event-driven engine that turns AWS Security Hub findings into
 **governed, auditable** remediation - policy-driven routing, blast-radius
