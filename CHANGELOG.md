@@ -15,6 +15,14 @@ follow [Semantic Versioning](https://semver.org/).
   `aws:SourceArn` (`automation-execution/*` in the same account).
 - patch-now sets `AWS_USE_FIPS_ENDPOINT=true` for an `aws-us-gov` role.
 - README badge no longer claims GovCloud was live-tested.
+- CI installs Terraform 1.17.2 instead of the newest release at run time
+  (`terraform_version` in `lint-and-scan.yml`), after an unconfirmed
+  [report](https://www.aikido.dev/blog/stolen-hashicorp-release-keys-users-at-risk)
+  that HashiCorp release-signing keys were exposed. Dependabot does not
+  bump this input; raise it by hand (SR-3, SR-4, SR-11, CM-2, CM-3, SI-7).
+- `terraform/.terraform.lock.hcl` is committed: CI resolves aws 6.75.0,
+  archive 2.8.1 and random 3.9.1 (all released before 2026-12-05) with
+  hashes for four platforms, and TFLint is pinned to v0.66.0.
 
 ### Added
 - `PatchWindowsInstance` playbook: checks the node is SSM-managed, online
@@ -39,6 +47,9 @@ follow [Semantic Versioning](https://semver.org/).
   `vulnerability_id` policy can match Wiz findings; see the
   `wiz-iis-cve-2026-105519` example in `docs/POLICY_REGISTRY.md`. Values are
   checked against strict patterns first.
+- OpenSSF Scorecard workflow (`.github/workflows/scorecard.yml`, weekly and
+  on push to `main`, results published to api.scorecard.dev only) and a
+  Scorecard badge in the README.
 
 ### Changed
 - `modules/playbook-roles`: with `hub.patch_now_role_arn` set, creates
@@ -73,17 +84,7 @@ follow [Semantic Versioning](https://semver.org/).
   policies `approval_required`. A workflow timeout's ledger row keeps
   `rerouted_from_account_id` but not `mode_forced_by`.
 
-### Security
-- CI installs Terraform 1.17.2 instead of the newest release at run time
-  (`terraform_version` in `lint-and-scan.yml`), after an unconfirmed
-  [report](https://www.aikido.dev/blog/stolen-hashicorp-release-keys-users-at-risk)
-  that HashiCorp release-signing keys were exposed. Dependabot does not
-  bump this input; raise it by hand (SR-3, SR-4, SR-11, CM-2, CM-3, SI-7).
-- `terraform/.terraform.lock.hcl` is committed: CI resolves aws 6.75.0,
-  archive 2.8.1 and random 3.9.1 (all released before 2026-12-05) with
-  hashes for four platforms, and TFLint is pinned to v0.66.0.
-
-## [2.2.0] - 2026-12-01
+## [2.2.0] - 2026-12-05
 
 Upgrade notes: drain executions waiting for approval before applying (an
 approval requested by the old definition is blocked as

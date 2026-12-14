@@ -83,7 +83,7 @@ to a playbook owned by another deployment via
 | **Remediation execution** | Starts the policy's SSM Automation document and polls it to completion. |
 | **Audit ledger** (DynamoDB) | One record per execution outcome - skipped, blocked, denied, dry-run, executed, failed, or timed out - with the guardrail result and NIST control mapping that produced it. |
 | **Evidence export** (S3, scheduled) | Rolls the ledger up into [`grc-evidence-automation`](https://github.com/DustyStudy/grc-evidence-automation)-shaped JSON documents, one per fixed UTC period, under `remediation-orchestrator/periods/<period start>/` (since 2.2.0). See [`docs/EVIDENCE_SCHEMA.md`](docs/EVIDENCE_SCHEMA.md). |
-| **Six owned playbooks** | See [Playbooks](#playbooks). |
+| **Seven owned playbooks** | See [Playbooks](#playbooks). |
 | **Org mode (optional)** | `org_member_account_ids` turns one deployment in the Security Hub delegated administrator account into the orchestrator for the organization: a playbook runs in the member account that owns the resource, through roles created there by [`terraform/modules/playbook-roles`](terraform/modules/playbook-roles). See [`docs/ORG_MODE.md`](docs/ORG_MODE.md). |
 | **Wiz intake (optional)** | `enable_wiz_finding_bridge = true` deploys a webhook endpoint that imports Wiz findings into Security Hub, so they enter the same pipeline. See [`terraform/modules/wiz-finding-bridge`](terraform/modules/wiz-finding-bridge/README.md). |
 
@@ -171,8 +171,8 @@ CI (`.github/workflows/lint-and-scan.yml`) runs compileall, pytest and ruff,
 plus `terraform fmt`/`validate`/`test`/`tflint`/Checkov, on every push and PR.
 `security-scan.yml` (Gitleaks, Trivy, zizmor) and `codeql.yml` run alongside.
 
-**Latest results (2.2.0 release, 2026-12-05):** compileall, ruff, pytest
-(285 passed), `terraform fmt`, `validate` and `test` (21 runs passed) all
+**Latest results (at the 2.2.0 tag, 2026-12-05; `main` has moved on):**
+compileall, ruff, pytest (285 passed), `terraform fmt`, `validate` and `test` (21 runs passed) all
 pass. These mock AWS. Live run 9 deployed the 2.2.0 candidate `788a88c`;
 the three review fixes made after it (F32-F34) have not run live.
 [`RELEASE_CHECKLIST.md`](RELEASE_CHECKLIST.md) has the evidence and the
