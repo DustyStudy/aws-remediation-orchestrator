@@ -1,0 +1,11 @@
+# Risky paths. Solo repo: code-owner review is not required by branch protection, so this
+# file documents what needs a careful look. Require it once a second maintainer exists.
+/.github/                       @DustyStudy
+/.claude/                       @DustyStudy
+/scripts/check.sh               @DustyStudy
+/scripts/patch_now.py           @DustyStudy
+/REVIEW.md                      @DustyStudy
+/requirements-dev.in            @DustyStudy
+/requirements-dev.txt           @DustyStudy
+/terraform/                     @DustyStudy
+/examples/                      @DustyStudy
