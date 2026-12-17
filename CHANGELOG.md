@@ -25,6 +25,19 @@ follow [Semantic Versioning](https://semver.org/).
   hashes for four platforms, and TFLint is pinned to v0.66.0.
 
 ### Added
+- `scripts/check.sh` runs the fast checks that define done (compileall,
+  ruff, pytest, `terraform fmt`, `init`, `validate` and `test`), quiet on
+  success. The required `Python (pytest, ruff, compileall)` and
+  `Terraform (fmt, validate, tflint, Checkov)` jobs now call
+  `check.sh python` and `check.sh terraform`; TFLint and Checkov stay in CI.
+- A Claude Code Stop hook (`.claude/hooks/on-stop.sh`) runs
+  `scripts/check.sh` in cloud sessions and sends failures back to Claude,
+  giving up after 3 tries. `.claude/settings.json` denies Claude's Edit
+  tool on the hook, the settings and `scripts/check.sh`; that is a
+  guardrail only (a shell command can still write them), and the required
+  CI jobs are the gate.
+- `.github/CODEOWNERS` for the risky paths and `REVIEW.md` for Claude Code
+  Review.
 - `PatchWindowsInstance` playbook: checks the node is SSM-managed, online
   and Windows, then installs the given KBs (`AWS-InstallWindowsUpdates`) or
   runs the patch baseline (`AWS-RunPatchBaseline`). Own least-privilege role

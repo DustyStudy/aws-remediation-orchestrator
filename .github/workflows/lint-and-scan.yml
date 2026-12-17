@@ -40,14 +40,9 @@ jobs:
       - name: Install test/lint dependencies
         run: pip install --require-hashes -r requirements-dev.txt
 
-      - name: Compile all Python sources
-        run: python -m compileall -q terraform tests scripts
-
-      - name: Run ruff
-        run: ruff check terraform tests scripts
-
-      - name: Run pytest
-        run: pytest tests/ -q
+      # compileall, ruff and pytest: the same checks the Claude Code Stop hook runs.
+      - name: Compile, ruff and pytest
+        run: bash scripts/check.sh python
 
   terraform:
     name: Terraform (fmt, validate, tflint, Checkov)
@@ -70,15 +65,10 @@ jobs:
           terraform_version: 1.17.2 # exact pin; Dependabot does not bump this input
           terraform_wrapper: false
 
-      - name: Terraform fmt check
-        run: terraform fmt -check -recursive terraform
-
-      - name: Terraform init and validate
-        run: |
-          cd terraform
-          terraform init -backend=false -input=false
-          terraform validate
-          terraform test
+      # fmt, init, validate and test (mock providers, no AWS calls): the same checks the
+      # Claude Code Stop hook runs. TFLint and Checkov below stay CI-only.
+      - name: Terraform fmt, validate and test
+        run: bash scripts/check.sh terraform
 
       - name: Set up TFLint
         uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6.3.2
