@@ -162,13 +162,25 @@ walks through approving or denying a request with `scripts/decide.py`.
 ## Testing
 
 ```bash
-pip install --require-hashes -r requirements-dev.txt   # Python 3.12
-pytest tests/ -q          # remediation_common, playbook scripts, Wiz bridge
-ruff check terraform tests scripts
+pip install --require-hashes -r requirements-dev.txt   # Python 3.12, Linux lock
+bash scripts/check.sh            # everything below, quiet on success
+bash scripts/check.sh python     # compileall, ruff, pytest
+bash scripts/check.sh terraform  # terraform fmt, init, validate, test (Terraform 1.17.2)
 ```
 
-CI (`.github/workflows/lint-and-scan.yml`) runs compileall, pytest and ruff,
-plus `terraform fmt`/`validate`/`test`/`tflint`/Checkov, on every push and PR.
+`terraform init` downloads the AWS, archive and random providers from the
+registry; nothing calls AWS (`terraform test` uses mock providers). The two
+required CI jobs in `.github/workflows/lint-and-scan.yml` run
+`scripts/check.sh python` and `scripts/check.sh terraform` on every push and
+PR; the Terraform job also runs TFLint and Checkov, which stay CI-only.
+
+In Claude Code cloud sessions a Stop hook (`.claude/hooks/on-stop.sh`) runs
+`scripts/check.sh` and sends failures back to Claude, giving up after 3
+tries. `.claude/settings.json` denies Claude's Edit tool on the hook, the
+settings and `scripts/check.sh`; that is a guardrail only (a shell command
+can still write them), and the required CI jobs are the gate. `REVIEW.md`
+holds the rules for Claude Code Review, and `.github/CODEOWNERS` lists the
+risky paths.
 `security-scan.yml` (Gitleaks, Trivy, zizmor) and `codeql.yml` run alongside.
 
 **Latest results (at the 2.2.0 tag, 2026-12-05; `main` has moved on):**
@@ -246,6 +258,7 @@ aws-remediation-orchestrator/
 │   ├── kms-data.tf / lambda-common.tf / secrets.tf / s3.tf / ssm-parameter.tf
 │   └── terraform.tfvars.example
 ├── examples/org-mode/           # hub and two member accounts, with a live test script
+├── scripts/check.sh             # the fast checks CI and the Claude Code Stop hook run
 ├── scripts/decide.py            # approver CLI: IAM-signed approve/deny
 ├── scripts/patch_now.py         # org-wide emergency Windows patching (Patch now workflow)
 ├── tests/                       # pytest unit tests
