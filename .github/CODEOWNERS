@@ -4,6 +4,7 @@
 /.claude/                       @DustyStudy
 /scripts/check.sh               @DustyStudy
 /scripts/patch_now.py           @DustyStudy
+/scripts/decide.py              @DustyStudy
 /REVIEW.md                      @DustyStudy
 /requirements-dev.in            @DustyStudy
 /requirements-dev.txt           @DustyStudy
