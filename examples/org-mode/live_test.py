@@ -205,7 +205,9 @@ def write_evidence(path, evidence, accounts):
     text = json.dumps(evidence, indent=2, default=str)
     for account in accounts.values():  # account IDs never go in the repo
         text = text.replace(account.id, f"<{account.label}>")
-    assert not re.search(r"\b\d{12}\b", text), "unmasked account ID in evidence"
+    # A UUID's last group can be twelve digits.
+    without_uuids = re.sub(r"(?<![0-9a-f])[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?![0-9a-f])", "", text)
+    assert not re.search(r"\b\d{12}\b", without_uuids), "unmasked account ID in evidence"
     path.write_text(text, encoding="utf-8")
     print(f"wrote {path}")
 

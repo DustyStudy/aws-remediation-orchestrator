@@ -164,18 +164,19 @@ Manager's seven-day recovery window, so a redeploy within a week needs
 
 ## What this does not show
 
-- **Cost.** Not measured for this run.
+- **Cost.** Not measured for this run; [run 10](PROOF.md#cost) has the figures.
 - **A person submitting the decision.** The driver submitted it through
   `scripts/decide.py`'s `submit` function with the hub profile's
   credentials; the interactive prompt was not used.
 - **A retry under a different session name being refused.** The callback's
   DynamoDB condition requires the same ARN, but this run only sent the
-  matching name, so the refusal itself was not observed.
+  matching name, so the refusal itself was not observed. Run 10 observed it.
 - **A second approver, an Identity Center permission set, or a narrowly
   scoped `execute-api:Invoke` grant.** The approver was an administrator
-  role in the hub account.
-- **A batch delivered by Security Hub**, and a batch larger than the Map
-  state's concurrency of five.
+  role in the hub account. Run 10 used a second session and a role with
+  only that grant.
+- **A batch larger than the Map state's concurrency of five.** Run 10 ran
+  one of seven. Security Hub itself sends one finding per event.
 - **The failure alarms firing.** No execution failed, so they stayed `OK`.
 - **Other regions, scale and GovCloud**, as in the earlier runs.
 

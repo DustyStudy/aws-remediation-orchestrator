@@ -186,7 +186,7 @@ risky paths.
 **Latest results (at the 2.2.0 tag, 2026-12-05; `main` has moved on):**
 compileall, ruff, pytest (285 passed), `terraform fmt`, `validate` and `test` (21 runs passed) all
 pass. These mock AWS. Live run 9 deployed the 2.2.0 candidate `788a88c`;
-the three review fixes made after it (F32-F34) have not run live.
+live run 10 covered the three review fixes made after it (F32-F34).
 [`RELEASE_CHECKLIST.md`](RELEASE_CHECKLIST.md) has the evidence and the
 checks still open.
 
@@ -203,7 +203,7 @@ the call is made:
 | How DynamoDB parses an expression | `consumed` is a reserved word, so the approval callback's update raised `ValidationException` instead of the conditional-check error the handler caught | `ExpressionAttributeNames` in both expressions |
 | Account quotas | A new account's Lambda concurrency limit can be 10, below the reserved concurrency the functions asked for | `enable_lambda_reserved_concurrency` |
 
-Nine runs so far. The first, in one account, carried a real finding through a
+Ten runs so far. The first, in one account, carried a real finding through a
 real human deny click. The second ran org mode across four accounts:
 playbooks remediated real buckets, a security group and a role in three
 accounts, and the rate limit, circuit breaker, tag denylist and evidence
@@ -236,6 +236,14 @@ Run 9 (2026-12-05) tested the 2.2.0 candidate, `788a88c`. IAM-signed
 approve, deny and timeout recorded who decided, the S3 playbook passed the
 bucket owner, dry-run findings stayed out of the rate limit, and evidence
 was exported under `periods/`.
+
+Run 10 (2026-12-23) tested `main` after 2.2.0, `2754835`. An approver role
+holding only `execute-api:Invoke` on the approval route approved a request
+and could do nothing else that was tried. The fixes made after run 9 held, and
+all seven findings of a timed-out execution were recorded. The deployment's
+fixed cost is about $2.70 a month, and a dry-run finding costs about
+[$0.00025](docs/PROOF.md#cost). Patch now, the Wiz bridge and GovCloud have not
+run live.
 
 ## Repository layout
 

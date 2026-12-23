@@ -2,7 +2,7 @@
 
 ```mermaid
 flowchart TD
-  SH[Security Hub batch] --> N[Normalize every finding]
+  SH[Security Hub event] --> N[Normalize every finding]
   N --> M[Inline Map: at most five active findings]
   M --> P[Policy lookup]
   P --> G[Guardrails]
@@ -28,7 +28,9 @@ flowchart TD
 
 ## Batch and failure handling
 
-One EventBridge event starts one Standard workflow. The normalizer emits every
+One EventBridge event starts one Standard workflow. Security Hub sends one
+finding per event; an event holding several, such as a replay started by hand,
+is processed the same way. The normalizer emits every
 finding in order. Invalid findings and empty envelopes become synthetic rejected
 records, so a malformed member does not silently discard a valid sibling.
 

@@ -1,0 +1,1462 @@
+{
+  "run": "run-10",
+  "date": "2026-12-23",
+  "revision": "2754835",
+  "branch": "main after v2.2.0, plus this run's test script and example inputs",
+  "deployed_resources": 148,
+  "region": "us-east-1",
+  "partition": "aws",
+  "first_scoped_attempt": "The grant had not applied after two minutes of 403 responses, so the script stopped. Its request, findings.scoped-approver, timed out as a denial. scoped_approver records the rerun.",
+  "teardown": "Saved destroy plan: 148 destroyed, state empty. Read back in the three accounts: only the approval signing secret, in its recovery window, and the customer managed keys pending deletion",
+  "billed_run_9_day": {
+    "source": "Cost Explorer, 2026-12-05, unblended, estimated",
+    "ssm_automation_steps": {
+      "hub": {
+        "steps": 3,
+        "usd": 0.006
+      },
+      "member-a": {
+        "steps": 11,
+        "usd": 0.022
+      },
+      "member-b": {
+        "steps": 5,
+        "usd": 0.01
+      }
+    },
+    "ssm_automation_script_usd": {
+      "hub": 9e-05,
+      "member-a": 0.00024,
+      "member-b": 0.00018
+    },
+    "test_instance_usd": {
+      "t3.nano": 0.00141,
+      "public_ipv4": 0.00139
+    },
+    "hub_billed_at_zero": {
+      "state_transitions": 234,
+      "lambda_requests": 103,
+      "lambda_gb_seconds": 15.046
+    }
+  },
+  "run_id": "20261223T142831",
+  "accounts": {
+    "hub": "<hub>",
+    "member-a": "<member-a>",
+    "member-b": "<member-b>"
+  },
+  "scoped_approver": {
+    "finding": "scoped-approver-143526",
+    "steps": [
+      {
+        "step": "Approve from a role without the grant",
+        "http_status": 403,
+        "response": "{\"message\":\"Forbidden\"}",
+        "at": "2026-12-23T14:35:43.759139+00:00",
+        "pending_request": {
+          "consumed": false,
+          "decision": null,
+          "decided_by": null
+        }
+      },
+      {
+        "step": "a tampered link from the granted role",
+        "http_status": 403,
+        "response": "Invalid or tampered approval link.",
+        "at": "2026-12-23T14:35:44.973752+00:00",
+        "pending_request": {
+          "consumed": false,
+          "decision": null,
+          "decided_by": null
+        }
+      },
+      {
+        "step": "Approve with the grant, delivery blocked",
+        "http_status": 503,
+        "response": "Delivery not confirmed. Retry the same decision with the same IAM session.",
+        "at": "2026-12-23T14:36:16.494438+00:00",
+        "pending_request": {
+          "consumed": false,
+          "decision": "approve",
+          "decided_by": "arn:aws:sts::<hub>:assumed-role/live-test-approver/approver-one"
+        }
+      },
+      {
+        "step": "the same Approve from another session of the role",
+        "http_status": 409,
+        "response": "Request expired, resolved, or reserved by another decision/approver.",
+        "at": "2026-12-23T14:36:17.477000+00:00",
+        "pending_request": {
+          "consumed": false,
+          "decision": "approve",
+          "decided_by": "arn:aws:sts::<hub>:assumed-role/live-test-approver/approver-one"
+        }
+      },
+      {
+        "step": "the same Approve retried by the reserving session",
+        "http_status": 503,
+        "response": "Delivery not confirmed. Retry the same decision with the same IAM session.",
+        "at": "2026-12-23T14:36:21.657210+00:00",
+        "pending_request": {
+          "consumed": false,
+          "decision": "approve",
+          "decided_by": "arn:aws:sts::<hub>:assumed-role/live-test-approver/approver-one"
+        }
+      },
+      {
+        "step": "the same Approve retried by the reserving session",
+        "http_status": 503,
+        "response": "Delivery not confirmed. Retry the same decision with the same IAM session.",
+        "at": "2026-12-23T14:36:37.649181+00:00",
+        "pending_request": {
+          "consumed": false,
+          "decision": "approve",
+          "decided_by": "arn:aws:sts::<hub>:assumed-role/live-test-approver/approver-one"
+        }
+      },
+      {
+        "step": "the same Approve retried by the reserving session",
+        "http_status": 503,
+        "response": "Delivery not confirmed. Retry the same decision with the same IAM session.",
+        "at": "2026-12-23T14:36:53.797114+00:00",
+        "pending_request": {
+          "consumed": false,
+          "decision": "approve",
+          "decided_by": "arn:aws:sts::<hub>:assumed-role/live-test-approver/approver-one"
+        }
+      },
+      {
+        "step": "the same Approve retried by the reserving session",
+        "http_status": 503,
+        "response": "Delivery not confirmed. Retry the same decision with the same IAM session.",
+        "at": "2026-12-23T14:37:09.778782+00:00",
+        "pending_request": {
+          "consumed": false,
+          "decision": "approve",
+          "decided_by": "arn:aws:sts::<hub>:assumed-role/live-test-approver/approver-one"
+        }
+      },
+      {
+        "step": "the same Approve retried by the reserving session",
+        "http_status": 503,
+        "response": "Delivery not confirmed. Retry the same decision with the same IAM session.",
+        "at": "2026-12-23T14:37:25.810997+00:00",
+        "pending_request": {
+          "consumed": false,
+          "decision": "approve",
+          "decided_by": "arn:aws:sts::<hub>:assumed-role/live-test-approver/approver-one"
+        }
+      },
+      {
+        "step": "the same Approve retried by the reserving session",
+        "http_status": 503,
+        "response": "Delivery not confirmed. Retry the same decision with the same IAM session.",
+        "at": "2026-12-23T14:37:41.757064+00:00",
+        "pending_request": {
+          "consumed": false,
+          "decision": "approve",
+          "decided_by": "arn:aws:sts::<hub>:assumed-role/live-test-approver/approver-one"
+        }
+      },
+      {
+        "step": "the same Approve retried by the reserving session",
+        "http_status": 503,
+        "response": "Delivery not confirmed. Retry the same decision with the same IAM session.",
+        "at": "2026-12-23T14:37:57.798721+00:00",
+        "pending_request": {
+          "consumed": false,
+          "decision": "approve",
+          "decided_by": "arn:aws:sts::<hub>:assumed-role/live-test-approver/approver-one"
+        }
+      },
+      {
+        "step": "the same Approve retried by the reserving session",
+        "http_status": 503,
+        "response": "Delivery not confirmed. Retry the same decision with the same IAM session.",
+        "at": "2026-12-23T14:38:13.839468+00:00",
+        "pending_request": {
+          "consumed": false,
+          "decision": "approve",
+          "decided_by": "arn:aws:sts::<hub>:assumed-role/live-test-approver/approver-one"
+        }
+      },
+      {
+        "step": "the same Approve retried by the reserving session",
+        "http_status": 503,
+        "response": "Delivery not confirmed. Retry the same decision with the same IAM session.",
+        "at": "2026-12-23T14:38:29.823095+00:00",
+        "pending_request": {
+          "consumed": false,
+          "decision": "approve",
+          "decided_by": "arn:aws:sts::<hub>:assumed-role/live-test-approver/approver-one"
+        }
+      },
+      {
+        "step": "the same Approve retried by the reserving session",
+        "http_status": 503,
+        "response": "Delivery not confirmed. Retry the same decision with the same IAM session.",
+        "at": "2026-12-23T14:38:45.819284+00:00",
+        "pending_request": {
+          "consumed": false,
+          "decision": "approve",
+          "decided_by": "arn:aws:sts::<hub>:assumed-role/live-test-approver/approver-one"
+        }
+      },
+      {
+        "step": "the same Approve retried by the reserving session",
+        "http_status": 503,
+        "response": "Delivery not confirmed. Retry the same decision with the same IAM session.",
+        "at": "2026-12-23T14:39:01.979198+00:00",
+        "pending_request": {
+          "consumed": false,
+          "decision": "approve",
+          "decided_by": "arn:aws:sts::<hub>:assumed-role/live-test-approver/approver-one"
+        }
+      },
+      {
+        "step": "the same Approve retried by the reserving session",
+        "http_status": 503,
+        "response": "Delivery not confirmed. Retry the same decision with the same IAM session.",
+        "at": "2026-12-23T14:39:17.952839+00:00",
+        "pending_request": {
+          "consumed": false,
+          "decision": "approve",
+          "decided_by": "arn:aws:sts::<hub>:assumed-role/live-test-approver/approver-one"
+        }
+      },
+      {
+        "step": "the same Approve retried by the reserving session",
+        "http_status": 503,
+        "response": "Delivery not confirmed. Retry the same decision with the same IAM session.",
+        "at": "2026-12-23T14:39:33.972547+00:00",
+        "pending_request": {
+          "consumed": false,
+          "decision": "approve",
+          "decided_by": "arn:aws:sts::<hub>:assumed-role/live-test-approver/approver-one"
+        }
+      },
+      {
+        "step": "the same Approve retried by the reserving session",
+        "http_status": 503,
+        "response": "Delivery not confirmed. Retry the same decision with the same IAM session.",
+        "at": "2026-12-23T14:39:49.860539+00:00",
+        "pending_request": {
+          "consumed": false,
+          "decision": "approve",
+          "decided_by": "arn:aws:sts::<hub>:assumed-role/live-test-approver/approver-one"
+        }
+      },
+      {
+        "step": "the same Approve retried by the reserving session",
+        "http_status": 503,
+        "response": "Delivery not confirmed. Retry the same decision with the same IAM session.",
+        "at": "2026-12-23T14:40:05.921100+00:00",
+        "pending_request": {
+          "consumed": false,
+          "decision": "approve",
+          "decided_by": "arn:aws:sts::<hub>:assumed-role/live-test-approver/approver-one"
+        }
+      },
+      {
+        "step": "the same Approve retried by the reserving session",
+        "http_status": 503,
+        "response": "Delivery not confirmed. Retry the same decision with the same IAM session.",
+        "at": "2026-12-23T14:40:21.881773+00:00",
+        "pending_request": {
+          "consumed": false,
+          "decision": "approve",
+          "decided_by": "arn:aws:sts::<hub>:assumed-role/live-test-approver/approver-one"
+        }
+      },
+      {
+        "step": "the same Approve retried by the reserving session",
+        "http_status": 200,
+        "response": "Decision delivered: approve.",
+        "at": "2026-12-23T14:40:38.141099+00:00",
+        "pending_request": {
+          "consumed": true,
+          "decision": "approve",
+          "decided_by": "arn:aws:sts::<hub>:assumed-role/live-test-approver/approver-one"
+        }
+      }
+    ],
+    "other_calls": {
+      "dynamodb:Scan on the ledger": "AccessDeniedException",
+      "states:ListExecutions": "AccessDeniedException",
+      "ssm:GetParameter on the circuit breaker": "AccessDeniedException"
+    }
+  },
+  "findings": {
+    "f32-bare": {
+      "finding_account": "member-a",
+      "ledger": [
+        {
+          "decided_by": "system",
+          "execution_status": "Success",
+          "generator_id": "live-test/gap-s3-name",
+          "mode": "auto",
+          "finding_id": "live-test/20261223T142831/f32-bare",
+          "resource_type": "Other",
+          "action_document": "remediation-orchestrator-S3PublicAccessRemediation",
+          "account_id": "<member-a>",
+          "policy_id": "live-test-gap-s3-name",
+          "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:50ac30e9-2696-d7bf-0477-d5dbc3327574_59e5831d-b027-966c-0b72-c062231dcb38",
+          "resource_arn": "orch-live-test-<member-a>-bare",
+          "severity_label": "HIGH",
+          "execution_id": "458e97b4-d753-51ef-a2bc-60cbb29cf9ea",
+          "guardrail_allowed": true,
+          "guardrail_reason": null,
+          "region": "us-east-1",
+          "outcome": "executed",
+          "nist_controls": [],
+          "title": "Live test: bare bucket name",
+          "execution_ts": "2026-12-23T14:29:16.297Z"
+        }
+      ],
+      "automation": {
+        "ran_in": "member-a",
+        "document": "arn:aws:ssm:us-east-1:<hub>:document/remediation-orchestrator-S3PublicAccessRemediation",
+        "status": "Success",
+        "executed_by": "arn:aws:sts::<member-a>:assumed-role/remediation-orchestrator-member-execution-role/remediation-orchestrator",
+        "steps": {
+          "ExtractBucketName": "Success",
+          "PutPublicAccessBlock": "Success",
+          "NotifyStep": "Success"
+        },
+        "parameters": {
+          "AccountId": [
+            "<member-a>"
+          ],
+          "AutomationAssumeRole": [
+            "arn:aws:iam::<member-a>:role/remediation-orchestrator-s3-automation-role"
+          ],
+          "FindingId": [
+            "live-test/20261223T142831/f32-bare"
+          ],
+          "ResourceArn": [
+            "orch-live-test-<member-a>-bare"
+          ]
+        }
+      }
+    },
+    "f32-bare-tagged": {
+      "finding_account": "member-a",
+      "ledger": [
+        {
+          "decided_by": "system",
+          "execution_status": "",
+          "generator_id": "live-test/gap-s3-name",
+          "mode": "auto",
+          "finding_id": "live-test/20261223T142831/f32-bare-tagged",
+          "resource_type": "Other",
+          "action_document": "remediation-orchestrator-S3PublicAccessRemediation",
+          "account_id": "<member-a>",
+          "policy_id": "live-test-gap-s3-name",
+          "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:d1dbe099-9c38-a053-7b47-8869b34ae489_72751028-27f0-d4fa-bc04-0dfcab161cd8",
+          "resource_arn": "orch-live-test-<member-a>-bare-tagged",
+          "severity_label": "HIGH",
+          "execution_id": "",
+          "guardrail_allowed": false,
+          "guardrail_reason": "resource_tagged_do_not_remediate",
+          "region": "us-east-1",
+          "outcome": "blocked",
+          "nist_controls": [],
+          "title": "Live test: bare bucket name",
+          "execution_ts": "2026-12-23T14:29:09.586Z"
+        }
+      ]
+    },
+    "f33-own-document-arn": {
+      "finding_account": "member-a",
+      "ledger": [
+        {
+          "decided_by": "system",
+          "execution_status": "Success",
+          "generator_id": "live-test/gap-s3-arn",
+          "mode": "auto",
+          "finding_id": "live-test/20261223T142831/f33-own-document-arn",
+          "resource_type": "AwsS3Bucket",
+          "account_id": "<member-a>",
+          "action_document": "arn:aws:ssm:us-east-1:<hub>:document/remediation-orchestrator-S3PublicAccessRemediation",
+          "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:af0bcc24-dbcf-dec0-6dbb-82e15f3a75ef_8d14e35b-c543-ae15-8de3-899de662482c",
+          "policy_id": "live-test-gap-s3-arn",
+          "resource_arn": "arn:aws:s3:::orch-live-test-<member-a>-by-arn",
+          "severity_label": "HIGH",
+          "execution_id": "393aa833-7603-5d09-a0f2-3805beccb4f8",
+          "guardrail_allowed": true,
+          "guardrail_reason": null,
+          "region": "us-east-1",
+          "outcome": "executed",
+          "nist_controls": [],
+          "title": "Live test: own document named by ARN",
+          "execution_ts": "2026-12-23T14:29:27.857Z"
+        }
+      ],
+      "automation": {
+        "ran_in": "member-a",
+        "document": "arn:aws:ssm:us-east-1:<hub>:document/remediation-orchestrator-S3PublicAccessRemediation",
+        "status": "Success",
+        "executed_by": "arn:aws:sts::<member-a>:assumed-role/remediation-orchestrator-member-execution-role/remediation-orchestrator",
+        "steps": {
+          "ExtractBucketName": "Success",
+          "PutPublicAccessBlock": "Success",
+          "NotifyStep": "Success"
+        },
+        "parameters": {
+          "AccountId": [
+            "<member-a>"
+          ],
+          "AutomationAssumeRole": [
+            "arn:aws:iam::<member-a>:role/remediation-orchestrator-s3-automation-role"
+          ],
+          "FindingId": [
+            "live-test/20261223T142831/f33-own-document-arn"
+          ],
+          "ResourceArn": [
+            "arn:aws:s3:::orch-live-test-<member-a>-by-arn"
+          ]
+        }
+      }
+    },
+    "f33-external-suffix": {
+      "finding_account": "hub",
+      "ledger": [
+        {
+          "decided_by": "system",
+          "execution_status": "Success",
+          "generator_id": "live-test/gap-external",
+          "mode": "auto",
+          "finding_id": "live-test/20261223T142831/f33-external-suffix",
+          "resource_type": "Other",
+          "action_document": "orch-live-test-S3PublicAccessRemediation",
+          "account_id": "<hub>",
+          "policy_id": "live-test-gap-external",
+          "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:319978ca-9079-a4f5-6b0c-4390b77954d2_70a021b9-62c6-30c1-66ec-a2f3f62ebefc",
+          "resource_arn": "live-test-nothing",
+          "severity_label": "HIGH",
+          "execution_id": "a090eb27-87cc-58ac-b98b-7de844f33945",
+          "guardrail_allowed": true,
+          "guardrail_reason": null,
+          "region": "us-east-1",
+          "outcome": "executed",
+          "nist_controls": [],
+          "title": "Live test: external document",
+          "execution_ts": "2026-12-23T14:29:19.657Z"
+        }
+      ],
+      "automation": {
+        "ran_in": "hub",
+        "document": "orch-live-test-S3PublicAccessRemediation",
+        "status": "Success",
+        "executed_by": "arn:aws:sts::<hub>:assumed-role/remediation-orchestrator-execute-remediation-role/remediation-orchestrator-execute-remediation",
+        "steps": {
+          "Nothing": "Success"
+        },
+        "parameters": {
+          "FindingId": [
+            "live-test/20261223T142831/f33-external-suffix"
+          ],
+          "ResourceArn": [
+            "live-test-nothing"
+          ]
+        }
+      }
+    },
+    "tagged-principal": {
+      "finding_account": "member-a",
+      "ledger": [
+        {
+          "decided_by": "system",
+          "execution_status": "",
+          "generator_id": "live-test/gap-approval",
+          "mode": "approval_required",
+          "finding_id": "live-test/20261223T142831/tagged-principal",
+          "resource_type": "AwsIamAccessKey",
+          "action_document": "remediation-orchestrator-RevokeRoleSessions",
+          "account_id": "<member-a>",
+          "policy_id": "live-test-gap-approval",
+          "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:a94b1726-e1b0-136a-d9e3-bd6b179860e2_87527115-05c2-749f-b53c-b06e4c74da72",
+          "resource_arn": "AWS::IAM::AccessKey:ASIALIVETESTEXAMPLE",
+          "severity_label": "HIGH",
+          "execution_id": "",
+          "guardrail_allowed": false,
+          "guardrail_reason": "principal_tagged_do_not_remediate",
+          "region": "us-east-1",
+          "outcome": "blocked",
+          "nist_controls": [],
+          "title": "Live test: tagged role's credentials",
+          "execution_ts": "2026-12-23T14:29:10.168Z"
+        }
+      ]
+    },
+    "tagged-role-resource": {
+      "finding_account": "member-a",
+      "ledger": [
+        {
+          "decided_by": "system",
+          "execution_status": "",
+          "generator_id": "live-test/gap-approval",
+          "mode": "approval_required",
+          "finding_id": "live-test/20261223T142831/tagged-role-resource",
+          "resource_type": "AwsIamRole",
+          "account_id": "<member-a>",
+          "action_document": "remediation-orchestrator-RevokeRoleSessions",
+          "policy_id": "live-test-gap-approval",
+          "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:3a279da9-1fdf-e40b-ef88-1dfa2dc02bec_dd7da6b2-73bd-b4d6-12a7-c1d596e036ce",
+          "resource_arn": "arn:aws:iam::<member-a>:role/live-test-tagged-role",
+          "severity_label": "HIGH",
+          "execution_id": "",
+          "guardrail_allowed": false,
+          "guardrail_reason": "principal_tagged_do_not_remediate",
+          "region": "us-east-1",
+          "outcome": "blocked",
+          "nist_controls": [],
+          "title": "Live test: tagged role as the resource",
+          "execution_ts": "2026-12-23T14:29:20.086Z"
+        }
+      ]
+    },
+    "event-0": {
+      "finding_account": "member-a",
+      "ledger": [
+        {
+          "decided_by": "system",
+          "execution_status": "",
+          "generator_id": "live-test/gap-events",
+          "mode": "dry_run",
+          "finding_id": "live-test/20261223T142831/event-0",
+          "resource_type": "Other",
+          "action_document": "",
+          "account_id": "<member-a>",
+          "policy_id": "live-test-gap-events",
+          "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:a12823ed-6b52-6d9f-5617-61a9d94181b7_c9559741-404a-89ba-dc88-1e9626cf3b44",
+          "resource_arn": "live-test-event-0",
+          "severity_label": "HIGH",
+          "execution_id": "",
+          "guardrail_allowed": true,
+          "guardrail_reason": null,
+          "region": "us-east-1",
+          "outcome": "dry_run",
+          "nist_controls": [],
+          "title": "Live test (event-0)",
+          "execution_ts": "2026-12-23T14:29:31.862Z"
+        }
+      ]
+    },
+    "event-1": {
+      "finding_account": "member-a",
+      "ledger": [
+        {
+          "decided_by": "system",
+          "execution_status": "",
+          "generator_id": "live-test/gap-events",
+          "mode": "dry_run",
+          "finding_id": "live-test/20261223T142831/event-1",
+          "resource_type": "Other",
+          "account_id": "<member-a>",
+          "action_document": "",
+          "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:0dc7cc40-7119-98be-ffd6-241db507d308_1b8f854c-351f-8fef-e99a-ae0cac304f5b",
+          "policy_id": "live-test-gap-events",
+          "resource_arn": "live-test-event-1",
+          "severity_label": "HIGH",
+          "execution_id": "",
+          "guardrail_allowed": true,
+          "guardrail_reason": null,
+          "region": "us-east-1",
+          "outcome": "dry_run",
+          "nist_controls": [],
+          "title": "Live test (event-1)",
+          "execution_ts": "2026-12-23T14:29:31.287Z"
+        }
+      ]
+    },
+    "event-2": {
+      "finding_account": "member-a",
+      "ledger": [
+        {
+          "decided_by": "system",
+          "execution_status": "",
+          "generator_id": "live-test/gap-events",
+          "mode": "dry_run",
+          "finding_id": "live-test/20261223T142831/event-2",
+          "resource_type": "Other",
+          "action_document": "",
+          "account_id": "<member-a>",
+          "policy_id": "live-test-gap-events",
+          "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:7c885d65-757c-19f0-78ad-a4eff616e225_c6aed28f-6788-b1d9-9055-2f3001c631b5",
+          "resource_arn": "live-test-event-2",
+          "severity_label": "HIGH",
+          "execution_id": "",
+          "guardrail_allowed": true,
+          "guardrail_reason": null,
+          "region": "us-east-1",
+          "outcome": "dry_run",
+          "nist_controls": [],
+          "title": "Live test (event-2)",
+          "execution_ts": "2026-12-23T14:29:21.308Z"
+        }
+      ]
+    },
+    "event-3": {
+      "finding_account": "member-a",
+      "ledger": [
+        {
+          "decided_by": "system",
+          "execution_status": "",
+          "generator_id": "live-test/gap-events",
+          "mode": "dry_run",
+          "finding_id": "live-test/20261223T142831/event-3",
+          "resource_type": "Other",
+          "account_id": "<member-a>",
+          "action_document": "",
+          "policy_id": "live-test-gap-events",
+          "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:d0ab7aa2-be0c-a5c0-0e12-839b2377615b_0b5d4cd4-8c07-d793-e7d7-24ad6f3b93db",
+          "resource_arn": "live-test-event-3",
+          "severity_label": "HIGH",
+          "execution_id": "",
+          "guardrail_allowed": true,
+          "guardrail_reason": null,
+          "region": "us-east-1",
+          "outcome": "dry_run",
+          "nist_controls": [],
+          "title": "Live test (event-3)",
+          "execution_ts": "2026-12-23T14:29:30.246Z"
+        }
+      ]
+    },
+    "event-4": {
+      "finding_account": "member-a",
+      "ledger": [
+        {
+          "decided_by": "system",
+          "execution_status": "",
+          "generator_id": "live-test/gap-events",
+          "mode": "dry_run",
+          "finding_id": "live-test/20261223T142831/event-4",
+          "resource_type": "Other",
+          "account_id": "<member-a>",
+          "action_document": "",
+          "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:09c9b8c7-8df4-227f-6258-84a65d32ef67_15dcd5a5-7f8d-15b3-cb82-88ef215043a7",
+          "policy_id": "live-test-gap-events",
+          "resource_arn": "live-test-event-4",
+          "severity_label": "HIGH",
+          "execution_id": "",
+          "guardrail_allowed": true,
+          "guardrail_reason": null,
+          "region": "us-east-1",
+          "outcome": "dry_run",
+          "nist_controls": [],
+          "title": "Live test (event-4)",
+          "execution_ts": "2026-12-23T14:29:24.673Z"
+        }
+      ]
+    },
+    "event-5": {
+      "finding_account": "member-a",
+      "ledger": [
+        {
+          "decided_by": "system",
+          "execution_status": "",
+          "generator_id": "live-test/gap-events",
+          "mode": "dry_run",
+          "finding_id": "live-test/20261223T142831/event-5",
+          "resource_type": "Other",
+          "account_id": "<member-a>",
+          "action_document": "",
+          "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:654b8f63-b50b-cb3f-2d6e-b5ec71038442_c912290f-db27-a643-fb28-0c3c0e9071b3",
+          "policy_id": "live-test-gap-events",
+          "resource_arn": "live-test-event-5",
+          "severity_label": "HIGH",
+          "execution_id": "",
+          "guardrail_allowed": true,
+          "guardrail_reason": null,
+          "region": "us-east-1",
+          "outcome": "dry_run",
+          "nist_controls": [],
+          "title": "Live test (event-5)",
+          "execution_ts": "2026-12-23T14:29:20.965Z"
+        }
+      ]
+    },
+    "event-6": {
+      "finding_account": "member-a",
+      "ledger": [
+        {
+          "decided_by": "system",
+          "execution_status": "",
+          "generator_id": "live-test/gap-events",
+          "mode": "dry_run",
+          "finding_id": "live-test/20261223T142831/event-6",
+          "resource_type": "Other",
+          "action_document": "",
+          "account_id": "<member-a>",
+          "policy_id": "live-test-gap-events",
+          "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:fb34d4bd-ae05-95ed-8e4a-3f2e0542b07f_2f73e781-5e8a-54b8-004c-6a124da04a64",
+          "resource_arn": "live-test-event-6",
+          "severity_label": "HIGH",
+          "execution_id": "",
+          "guardrail_allowed": true,
+          "guardrail_reason": null,
+          "region": "us-east-1",
+          "outcome": "dry_run",
+          "nist_controls": [],
+          "title": "Live test (event-6)",
+          "execution_ts": "2026-12-23T14:29:19.306Z"
+        }
+      ]
+    },
+    "event-7": {
+      "finding_account": "member-a",
+      "ledger": [
+        {
+          "decided_by": "system",
+          "execution_status": "",
+          "generator_id": "live-test/gap-events",
+          "mode": "dry_run",
+          "finding_id": "live-test/20261223T142831/event-7",
+          "resource_type": "Other",
+          "account_id": "<member-a>",
+          "action_document": "",
+          "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:2902f7d2-f35f-8942-71c3-a45676d9ca51_c88f546f-61fb-0434-cd8f-c930e0389b5e",
+          "policy_id": "live-test-gap-events",
+          "resource_arn": "live-test-event-7",
+          "severity_label": "HIGH",
+          "execution_id": "",
+          "guardrail_allowed": true,
+          "guardrail_reason": null,
+          "region": "us-east-1",
+          "outcome": "dry_run",
+          "nist_controls": [],
+          "title": "Live test (event-7)",
+          "execution_ts": "2026-12-23T14:29:22.948Z"
+        }
+      ]
+    },
+    "event-8": {
+      "finding_account": "member-a",
+      "ledger": [
+        {
+          "decided_by": "system",
+          "execution_status": "",
+          "generator_id": "live-test/gap-events",
+          "mode": "dry_run",
+          "finding_id": "live-test/20261223T142831/event-8",
+          "resource_type": "Other",
+          "account_id": "<member-a>",
+          "action_document": "",
+          "policy_id": "live-test-gap-events",
+          "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:3cc15edc-480b-31b9-858e-8545d6268ecb_29e3ca9b-c673-6d83-5e60-cae20e764fb9",
+          "resource_arn": "live-test-event-8",
+          "severity_label": "HIGH",
+          "execution_id": "",
+          "guardrail_allowed": true,
+          "guardrail_reason": null,
+          "region": "us-east-1",
+          "outcome": "dry_run",
+          "nist_controls": [],
+          "title": "Live test (event-8)",
+          "execution_ts": "2026-12-23T14:29:29.168Z"
+        }
+      ]
+    },
+    "event-9": {
+      "finding_account": "member-a",
+      "ledger": [
+        {
+          "decided_by": "system",
+          "execution_status": "",
+          "generator_id": "live-test/gap-events",
+          "mode": "dry_run",
+          "finding_id": "live-test/20261223T142831/event-9",
+          "resource_type": "Other",
+          "action_document": "",
+          "account_id": "<member-a>",
+          "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:272fc709-dfb1-ea74-b39d-f591d7e01bcd_02f493fd-8a47-38a7-fa6b-8f1e32b656e0",
+          "policy_id": "live-test-gap-events",
+          "resource_arn": "live-test-event-9",
+          "severity_label": "HIGH",
+          "execution_id": "",
+          "guardrail_allowed": true,
+          "guardrail_reason": null,
+          "region": "us-east-1",
+          "outcome": "dry_run",
+          "nist_controls": [],
+          "title": "Live test (event-9)",
+          "execution_ts": "2026-12-23T14:29:28.274Z"
+        }
+      ]
+    },
+    "event-10": {
+      "finding_account": "member-a",
+      "ledger": [
+        {
+          "decided_by": "system",
+          "execution_status": "",
+          "generator_id": "live-test/gap-events",
+          "mode": "dry_run",
+          "finding_id": "live-test/20261223T142831/event-10",
+          "resource_type": "Other",
+          "account_id": "<member-a>",
+          "action_document": "",
+          "policy_id": "live-test-gap-events",
+          "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:1e0fafac-7ace-091d-f157-43da4228b16e_c9a9d2b1-271f-e406-2a92-d4f57c4ddb5e",
+          "resource_arn": "live-test-event-10",
+          "severity_label": "HIGH",
+          "execution_id": "",
+          "guardrail_allowed": true,
+          "guardrail_reason": null,
+          "region": "us-east-1",
+          "outcome": "dry_run",
+          "nist_controls": [],
+          "title": "Live test (event-10)",
+          "execution_ts": "2026-12-23T14:29:28.809Z"
+        }
+      ]
+    },
+    "event-11": {
+      "finding_account": "member-a",
+      "ledger": [
+        {
+          "decided_by": "system",
+          "execution_status": "",
+          "generator_id": "live-test/gap-events",
+          "mode": "dry_run",
+          "finding_id": "live-test/20261223T142831/event-11",
+          "resource_type": "Other",
+          "account_id": "<member-a>",
+          "action_document": "",
+          "policy_id": "live-test-gap-events",
+          "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:0aac0981-bde8-ea64-c1a7-0609c06d0002_ea28dbe4-1608-68cf-6722-a3d604df31b1",
+          "resource_arn": "live-test-event-11",
+          "severity_label": "HIGH",
+          "execution_id": "",
+          "guardrail_allowed": true,
+          "guardrail_reason": null,
+          "region": "us-east-1",
+          "outcome": "dry_run",
+          "nist_controls": [],
+          "title": "Live test (event-11)",
+          "execution_ts": "2026-12-23T14:29:21.645Z"
+        }
+      ]
+    },
+    "scoped-approver": {
+      "finding_account": "member-a",
+      "ledger": [
+        {
+          "decided_by": "system (approval timed out)",
+          "execution_status": "",
+          "generator_id": "live-test/gap-approval",
+          "mode": "approval_required",
+          "finding_id": "live-test/20261223T142831/scoped-approver",
+          "resource_type": "AwsIamAccessKey",
+          "action_document": "remediation-orchestrator-RevokeRoleSessions",
+          "account_id": "<member-a>",
+          "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:aa341920-f62c-50d6-a4ce-9a0a260facf9_a18f3f4e-6317-d5a8-7779-72cd56b07fa3",
+          "policy_id": "live-test-gap-approval",
+          "resource_arn": "AWS::IAM::AccessKey:ASIALIVETESTEXAMPLE",
+          "severity_label": "HIGH",
+          "execution_id": "",
+          "guardrail_allowed": true,
+          "guardrail_reason": null,
+          "region": "us-east-1",
+          "outcome": "denied",
+          "nist_controls": [],
+          "title": "Live test: scoped approver (scoped-approver)",
+          "execution_ts": "2026-12-23T14:44:38.259Z"
+        }
+      ]
+    },
+    "scoped-approver-143526": {
+      "finding_account": "member-a",
+      "ledger": [
+        {
+          "decided_by": "arn:aws:sts::<hub>:assumed-role/live-test-approver/approver-one",
+          "execution_status": "Success",
+          "generator_id": "live-test/gap-approval",
+          "mode": "approval_required",
+          "finding_id": "live-test/20261223T142831/scoped-approver-143526",
+          "resource_type": "AwsIamAccessKey",
+          "account_id": "<member-a>",
+          "action_document": "remediation-orchestrator-RevokeRoleSessions",
+          "policy_id": "live-test-gap-approval",
+          "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:37bf5c02-def0-0baa-d0ae-a697fa1bdf82_60a95a6a-2505-83e4-5c60-a56df01e94ee",
+          "resource_arn": "AWS::IAM::AccessKey:ASIALIVETESTEXAMPLE",
+          "severity_label": "HIGH",
+          "execution_id": "653e53a8-bd5c-5a4d-8183-755154819775",
+          "guardrail_allowed": true,
+          "guardrail_reason": null,
+          "region": "us-east-1",
+          "outcome": "executed",
+          "nist_controls": [],
+          "title": "Live test: scoped approver (scoped-approver-143526)",
+          "execution_ts": "2026-12-23T14:40:49.282Z"
+        }
+      ],
+      "automation": {
+        "ran_in": "member-a",
+        "document": "arn:aws:ssm:us-east-1:<hub>:document/remediation-orchestrator-RevokeRoleSessions",
+        "status": "Success",
+        "executed_by": "arn:aws:sts::<member-a>:assumed-role/remediation-orchestrator-member-execution-role/remediation-orchestrator",
+        "steps": {
+          "RevokeSessions": "Success",
+          "NotifyStep": "Success"
+        },
+        "parameters": {
+          "AccountId": [
+            "<member-a>"
+          ],
+          "AutomationAssumeRole": [
+            "arn:aws:iam::<member-a>:role/remediation-orchestrator-revoke-sessions-automation-role"
+          ],
+          "FindingId": [
+            "live-test/20261223T142831/scoped-approver-143526"
+          ],
+          "ResourceArn": [
+            "AWS::IAM::AccessKey:ASIALIVETESTEXAMPLE"
+          ],
+          "RoleName": [
+            "live-test-victim-role"
+          ]
+        }
+      }
+    }
+  },
+  "events": {
+    "findings_in_one_import_call": 12,
+    "executions": 12,
+    "findings_per_execution": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ]
+  },
+  "direct": {
+    "region-not-served": {
+      "execution": {
+        "status": "SUCCEEDED",
+        "started": "2026-12-23 08:29:01.671000-06:00",
+        "stopped": "2026-12-23 08:29:05.459000-06:00",
+        "states_entered": [
+          {
+            "at": "2026-12-23 08:29:01.693000-06:00",
+            "state": "NormalizeFinding"
+          },
+          {
+            "at": "2026-12-23 08:29:02.113000-06:00",
+            "state": "ProcessFindings"
+          },
+          {
+            "at": "2026-12-23 08:29:02.113000-06:00",
+            "state": "CheckSkip"
+          },
+          {
+            "at": "2026-12-23 08:29:02.113000-06:00",
+            "state": "LookupPolicy"
+          },
+          {
+            "at": "2026-12-23 08:29:03.193000-06:00",
+            "state": "CheckGuardrails"
+          },
+          {
+            "at": "2026-12-23 08:29:04.025000-06:00",
+            "state": "GuardrailChoice"
+          },
+          {
+            "at": "2026-12-23 08:29:04.025000-06:00",
+            "state": "RecordBlocked"
+          }
+        ]
+      },
+      "ledger": {
+        "live-test/20261223T142831/region-not-served": [
+          {
+            "decided_by": "system",
+            "execution_status": "",
+            "generator_id": "live-test/gap-s3-name",
+            "mode": "auto",
+            "finding_id": "live-test/20261223T142831/region-not-served",
+            "resource_type": "AwsS3Bucket",
+            "account_id": "<member-a>",
+            "action_document": "remediation-orchestrator-S3PublicAccessRemediation",
+            "policy_id": "live-test-gap-s3-name",
+            "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:live-test-20261223T142831-region-not-served",
+            "resource_arn": "arn:aws:s3:::orch-live-test-<member-a>-bare-tagged",
+            "severity_label": "HIGH",
+            "execution_id": "",
+            "guardrail_allowed": false,
+            "guardrail_reason": "region_not_served",
+            "region": "us-west-2",
+            "outcome": "blocked",
+            "nist_controls": [],
+            "title": "Live test (region-not-served)",
+            "execution_ts": "2026-12-23T14:29:04.025Z"
+          }
+        ]
+      }
+    },
+    "account-not-onboarded": {
+      "execution": {
+        "status": "SUCCEEDED",
+        "started": "2026-12-23 08:29:03.586000-06:00",
+        "stopped": "2026-12-23 08:29:05.523000-06:00",
+        "states_entered": [
+          {
+            "at": "2026-12-23 08:29:03.608000-06:00",
+            "state": "NormalizeFinding"
+          },
+          {
+            "at": "2026-12-23 08:29:03.752000-06:00",
+            "state": "ProcessFindings"
+          },
+          {
+            "at": "2026-12-23 08:29:03.752000-06:00",
+            "state": "CheckSkip"
+          },
+          {
+            "at": "2026-12-23 08:29:03.752000-06:00",
+            "state": "LookupPolicy"
+          },
+          {
+            "at": "2026-12-23 08:29:03.959000-06:00",
+            "state": "CheckGuardrails"
+          },
+          {
+            "at": "2026-12-23 08:29:04.125000-06:00",
+            "state": "GuardrailChoice"
+          },
+          {
+            "at": "2026-12-23 08:29:04.125000-06:00",
+            "state": "RecordBlocked"
+          }
+        ]
+      },
+      "ledger": {
+        "live-test/20261223T142831/account-not-onboarded": [
+          {
+            "decided_by": "system",
+            "execution_status": "",
+            "generator_id": "live-test/gap-s3-name",
+            "mode": "auto",
+            "finding_id": "live-test/20261223T142831/account-not-onboarded",
+            "resource_type": "AwsS3Bucket",
+            "action_document": "remediation-orchestrator-S3PublicAccessRemediation",
+            "account_id": "<outside>",
+            "policy_id": "live-test-gap-s3-name",
+            "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:live-test-20261223T142831-account-not-onboarded",
+            "resource_arn": "arn:aws:s3:::orch-live-test-<member-a>-bare-tagged",
+            "severity_label": "HIGH",
+            "execution_id": "",
+            "guardrail_allowed": false,
+            "guardrail_reason": "account_not_onboarded",
+            "region": "us-east-1",
+            "outcome": "blocked",
+            "nist_controls": [],
+            "title": "Live test (account-not-onboarded)",
+            "execution_ts": "2026-12-23T14:29:04.125Z"
+          }
+        ]
+      }
+    },
+    "timeout": {
+      "execution": {
+        "status": "TIMED_OUT",
+        "started": "2026-12-23 08:41:27.493000-06:00",
+        "stopped": "2026-12-23 08:43:27.493000-06:00",
+        "states_entered": [
+          {
+            "at": "2026-12-23 08:41:27.515000-06:00",
+            "state": "NormalizeFinding"
+          },
+          {
+            "at": "2026-12-23 08:41:27.647000-06:00",
+            "state": "ProcessFindings"
+          },
+          {
+            "at": "2026-12-23 08:41:27.647000-06:00",
+            "state": "CheckSkip"
+          },
+          {
+            "at": "2026-12-23 08:41:27.647000-06:00",
+            "state": "CheckSkip"
+          },
+          {
+            "at": "2026-12-23 08:41:27.647000-06:00",
+            "state": "CheckSkip"
+          },
+          {
+            "at": "2026-12-23 08:41:27.647000-06:00",
+            "state": "CheckSkip"
+          },
+          {
+            "at": "2026-12-23 08:41:27.647000-06:00",
+            "state": "CheckSkip"
+          },
+          {
+            "at": "2026-12-23 08:41:27.647000-06:00",
+            "state": "LookupPolicy"
+          },
+          {
+            "at": "2026-12-23 08:41:27.647000-06:00",
+            "state": "LookupPolicy"
+          },
+          {
+            "at": "2026-12-23 08:41:27.647000-06:00",
+            "state": "LookupPolicy"
+          },
+          {
+            "at": "2026-12-23 08:41:27.647000-06:00",
+            "state": "LookupPolicy"
+          },
+          {
+            "at": "2026-12-23 08:41:27.741000-06:00",
+            "state": "LookupPolicy"
+          },
+          {
+            "at": "2026-12-23 08:41:28.027000-06:00",
+            "state": "CheckGuardrails"
+          },
+          {
+            "at": "2026-12-23 08:41:28.809000-06:00",
+            "state": "CheckGuardrails"
+          },
+          {
+            "at": "2026-12-23 08:41:28.809000-06:00",
+            "state": "CheckGuardrails"
+          },
+          {
+            "at": "2026-12-23 08:41:28.809000-06:00",
+            "state": "CheckGuardrails"
+          },
+          {
+            "at": "2026-12-23 08:41:28.809000-06:00",
+            "state": "CheckGuardrails"
+          },
+          {
+            "at": "2026-12-23 08:41:29.188000-06:00",
+            "state": "GuardrailChoice"
+          },
+          {
+            "at": "2026-12-23 08:41:29.188000-06:00",
+            "state": "ModeChoice"
+          },
+          {
+            "at": "2026-12-23 08:41:29.188000-06:00",
+            "state": "RequestApproval"
+          },
+          {
+            "at": "2026-12-23 08:41:30.564000-06:00",
+            "state": "GuardrailChoice"
+          },
+          {
+            "at": "2026-12-23 08:41:30.564000-06:00",
+            "state": "ModeChoice"
+          },
+          {
+            "at": "2026-12-23 08:41:30.564000-06:00",
+            "state": "RequestApproval"
+          },
+          {
+            "at": "2026-12-23 08:41:30.793000-06:00",
+            "state": "GuardrailChoice"
+          },
+          {
+            "at": "2026-12-23 08:41:30.793000-06:00",
+            "state": "GuardrailChoice"
+          },
+          {
+            "at": "2026-12-23 08:41:30.793000-06:00",
+            "state": "GuardrailChoice"
+          },
+          {
+            "at": "2026-12-23 08:41:30.793000-06:00",
+            "state": "ModeChoice"
+          },
+          {
+            "at": "2026-12-23 08:41:30.793000-06:00",
+            "state": "ModeChoice"
+          },
+          {
+            "at": "2026-12-23 08:41:30.793000-06:00",
+            "state": "ModeChoice"
+          },
+          {
+            "at": "2026-12-23 08:41:30.793000-06:00",
+            "state": "RequestApproval"
+          },
+          {
+            "at": "2026-12-23 08:41:30.793000-06:00",
+            "state": "RequestApproval"
+          },
+          {
+            "at": "2026-12-23 08:41:30.793000-06:00",
+            "state": "RequestApproval"
+          }
+        ]
+      },
+      "ledger": {
+        "live-test/20261223T142831/waiting-0": [
+          {
+            "decided_by": "system",
+            "execution_status": "TIMED_OUT",
+            "generator_id": "live-test/gap-approval",
+            "mode": "n/a",
+            "finding_id": "live-test/20261223T142831/waiting-0",
+            "resource_type": "AwsIamAccessKey",
+            "action_document": "",
+            "account_id": "<member-a>",
+            "policy_id": "n/a",
+            "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:live-test-20261223T142831-timeout",
+            "resource_arn": "AWS::IAM::AccessKey:ASIALIVETESTEXAMPLE",
+            "severity_label": "HIGH",
+            "execution_id": "",
+            "guardrail_allowed": null,
+            "guardrail_reason": "execution_timed_out",
+            "region": "us-east-1",
+            "outcome": "timed_out",
+            "nist_controls": [],
+            "title": "Live test (waiting-0)",
+            "execution_ts": "2026-12-23T14:43:27.493Z"
+          }
+        ],
+        "live-test/20261223T142831/waiting-1": [
+          {
+            "decided_by": "system",
+            "execution_status": "TIMED_OUT",
+            "generator_id": "live-test/gap-approval",
+            "mode": "n/a",
+            "finding_id": "live-test/20261223T142831/waiting-1",
+            "resource_type": "AwsIamAccessKey",
+            "account_id": "<member-a>",
+            "action_document": "",
+            "policy_id": "n/a",
+            "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:live-test-20261223T142831-timeout",
+            "resource_arn": "AWS::IAM::AccessKey:ASIALIVETESTEXAMPLE",
+            "severity_label": "HIGH",
+            "execution_id": "",
+            "guardrail_allowed": null,
+            "guardrail_reason": "execution_timed_out",
+            "region": "us-east-1",
+            "outcome": "timed_out",
+            "nist_controls": [],
+            "title": "Live test (waiting-1)",
+            "execution_ts": "2026-12-23T14:43:27.493Z"
+          }
+        ],
+        "live-test/20261223T142831/waiting-2": [
+          {
+            "decided_by": "system",
+            "execution_status": "TIMED_OUT",
+            "generator_id": "live-test/gap-approval",
+            "mode": "n/a",
+            "finding_id": "live-test/20261223T142831/waiting-2",
+            "resource_type": "AwsIamAccessKey",
+            "action_document": "",
+            "account_id": "<member-a>",
+            "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:live-test-20261223T142831-timeout",
+            "policy_id": "n/a",
+            "resource_arn": "AWS::IAM::AccessKey:ASIALIVETESTEXAMPLE",
+            "severity_label": "HIGH",
+            "execution_id": "",
+            "guardrail_allowed": null,
+            "guardrail_reason": "execution_timed_out",
+            "region": "us-east-1",
+            "outcome": "timed_out",
+            "nist_controls": [],
+            "title": "Live test (waiting-2)",
+            "execution_ts": "2026-12-23T14:43:27.493Z"
+          }
+        ],
+        "live-test/20261223T142831/waiting-3": [
+          {
+            "decided_by": "system",
+            "execution_status": "TIMED_OUT",
+            "generator_id": "live-test/gap-approval",
+            "mode": "n/a",
+            "finding_id": "live-test/20261223T142831/waiting-3",
+            "resource_type": "AwsIamAccessKey",
+            "account_id": "<member-a>",
+            "action_document": "",
+            "policy_id": "n/a",
+            "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:live-test-20261223T142831-timeout",
+            "resource_arn": "AWS::IAM::AccessKey:ASIALIVETESTEXAMPLE",
+            "severity_label": "HIGH",
+            "execution_id": "",
+            "guardrail_allowed": null,
+            "guardrail_reason": "execution_timed_out",
+            "region": "us-east-1",
+            "outcome": "timed_out",
+            "nist_controls": [],
+            "title": "Live test (waiting-3)",
+            "execution_ts": "2026-12-23T14:43:27.493Z"
+          }
+        ],
+        "live-test/20261223T142831/waiting-4": [
+          {
+            "decided_by": "system",
+            "execution_status": "TIMED_OUT",
+            "generator_id": "live-test/gap-approval",
+            "mode": "n/a",
+            "finding_id": "live-test/20261223T142831/waiting-4",
+            "resource_type": "AwsIamAccessKey",
+            "account_id": "<member-a>",
+            "action_document": "",
+            "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:live-test-20261223T142831-timeout",
+            "policy_id": "n/a",
+            "resource_arn": "AWS::IAM::AccessKey:ASIALIVETESTEXAMPLE",
+            "severity_label": "HIGH",
+            "execution_id": "",
+            "guardrail_allowed": null,
+            "guardrail_reason": "execution_timed_out",
+            "region": "us-east-1",
+            "outcome": "timed_out",
+            "nist_controls": [],
+            "title": "Live test (waiting-4)",
+            "execution_ts": "2026-12-23T14:43:27.493Z"
+          }
+        ],
+        "live-test/20261223T142831/waiting-5": [
+          {
+            "decided_by": "system",
+            "execution_status": "TIMED_OUT",
+            "generator_id": "live-test/gap-approval",
+            "mode": "n/a",
+            "finding_id": "live-test/20261223T142831/waiting-5",
+            "resource_type": "AwsIamAccessKey",
+            "action_document": "",
+            "account_id": "<member-a>",
+            "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:live-test-20261223T142831-timeout",
+            "policy_id": "n/a",
+            "resource_arn": "AWS::IAM::AccessKey:ASIALIVETESTEXAMPLE",
+            "severity_label": "HIGH",
+            "execution_id": "",
+            "guardrail_allowed": null,
+            "guardrail_reason": "execution_timed_out",
+            "region": "us-east-1",
+            "outcome": "timed_out",
+            "nist_controls": [],
+            "title": "Live test (waiting-5)",
+            "execution_ts": "2026-12-23T14:43:27.493Z"
+          }
+        ],
+        "live-test/20261223T142831/waiting-6": [
+          {
+            "decided_by": "system",
+            "execution_status": "TIMED_OUT",
+            "generator_id": "live-test/gap-approval",
+            "mode": "n/a",
+            "finding_id": "live-test/20261223T142831/waiting-6",
+            "resource_type": "AwsIamAccessKey",
+            "action_document": "",
+            "account_id": "<member-a>",
+            "policy_id": "n/a",
+            "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:live-test-20261223T142831-timeout",
+            "resource_arn": "AWS::IAM::AccessKey:ASIALIVETESTEXAMPLE",
+            "severity_label": "HIGH",
+            "execution_id": "",
+            "guardrail_allowed": null,
+            "guardrail_reason": "execution_timed_out",
+            "region": "us-east-1",
+            "outcome": "timed_out",
+            "nist_controls": [],
+            "title": "Live test (waiting-6)",
+            "execution_ts": "2026-12-23T14:43:27.493Z"
+          }
+        ]
+      }
+    }
+  },
+  "time_limit": {
+    "before": 8100,
+    "after_restore": 8100
+  },
+  "f34": {
+    "status": "Failed",
+    "failure": "Step fails when it is Poll action status for completion. Traceback (most recent call last):\n\n  File \"/tmp/a8448fa3-7d38-4475-b2b6-ac2c5d991d0c-2026-12-23-14-29-06/customer_script.py\", line 51, in handler\n    raise ValueError(f\"{resource_arn} is not an IAM user ARN.\")\n\nValueError: arn::iam::<hub>:user/live-test-no-such-user is not an IAM user ARN.\n\nValueError - arn::iam::<hub>:user/live-test-no-such-user is not an IAM user ARN.. Please refer to Automation Service Troubleshooting Guide for more diagnosis details."
+  },
+  "block_public_access": {
+    "bare": {
+      "BlockPublicAcls": true,
+      "IgnorePublicAcls": true,
+      "BlockPublicPolicy": true,
+      "RestrictPublicBuckets": true
+    },
+    "bare-tagged": {
+      "BlockPublicAcls": false,
+      "IgnorePublicAcls": false,
+      "BlockPublicPolicy": false,
+      "RestrictPublicBuckets": false
+    },
+    "by-arn": {
+      "BlockPublicAcls": true,
+      "IgnorePublicAcls": true,
+      "BlockPublicPolicy": true,
+      "RestrictPublicBuckets": true
+    }
+  },
+  "role_inline_policies": {
+    "live-test-victim-role": [
+      "AWSRevokeOlderSessions"
+    ],
+    "live-test-tagged-role": []
+  },
+  "usage": {
+    "since": "2026-12-23T14:28:31.087995+00:00",
+    "lambda": {
+      "remediation-orchestrator-export-evidence": {
+        "memory_mb": 256,
+        "invocations": 0,
+        "duration_ms": 0
+      },
+      "remediation-orchestrator-normalize-finding": {
+        "memory_mb": 128,
+        "invocations": 26.0,
+        "duration_ms": 48
+      },
+      "remediation-orchestrator-request-approval": {
+        "memory_mb": 128,
+        "invocations": 7.0,
+        "duration_ms": 3629
+      },
+      "remediation-orchestrator-lookup-policy": {
+        "memory_mb": 128,
+        "invocations": 30.0,
+        "duration_ms": 3252
+      },
+      "remediation-orchestrator-execute-remediation": {
+        "memory_mb": 128,
+        "invocations": 4.0,
+        "duration_ms": 30400
+      },
+      "remediation-orchestrator-approval-callback": {
+        "memory_mb": 128,
+        "invocations": 22.0,
+        "duration_ms": 3398
+      },
+      "remediation-orchestrator-record-timeout": {
+        "memory_mb": 128,
+        "invocations": 1.0,
+        "duration_ms": 823
+      },
+      "remediation-orchestrator-record-ledger": {
+        "memory_mb": 128,
+        "invocations": 25.0,
+        "duration_ms": 4457
+      },
+      "remediation-orchestrator-check-guardrails": {
+        "memory_mb": 128,
+        "invocations": 31.0,
+        "duration_ms": 14350
+      }
+    }
+  }
+}
