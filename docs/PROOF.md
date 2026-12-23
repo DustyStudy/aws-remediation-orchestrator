@@ -178,7 +178,7 @@ deletion. A read of both accounts found nothing else with the run's names.
 
 The same `examples/org-mode` hub and two member accounts, in `us-east-1`, at
 `2754835` on `main` (148 resources). That is newer than the `v2.2.0` tag: it
-adds the changes under `[Unreleased]` in the changelog.
+has most of the changes released in 2.3.0.
 [`live_test_gaps.py`](../examples/org-mode/live_test_gaps.py) covers the
 main items runs 1 to 9 listed as not proven. Everything was destroyed afterwards. All
 evidence is in [`proof/run-10.json`](proof/run-10.json).
@@ -211,7 +211,7 @@ evidence is in [`proof/run-10.json`](proof/run-10.json).
 | 10 | `do-not-remediate` on an IAM role stops the playbook | **Proven** | `blocked`, `principal_tagged_do_not_remediate`, both when the finding names the role's credentials and when the role is the resource. The role gained no policy |
 | 11 | Findings from another region and from an account that is not onboarded are blocked | **Proven** | `region_not_served` and `account_not_onboarded` |
 | 12 | Every finding of a timed-out execution gets a ledger item, including ones that never started (2.1.1) | **Proven** | Seven findings needing approval in one execution: five waited, two never entered the Map, and all seven are `timed_out` |
-| 13 | The playbook roles' `SourceAccount` and `SourceArn` trust conditions work (unreleased) | **Proven for three of seven roles** | The S3 and session-revocation playbooks in member-a and the stale-key playbook in the hub all assumed their roles |
+| 13 | The playbook roles' `SourceAccount` and `SourceArn` trust conditions work (2.3.0) | **Proven for three of seven roles** | The S3 and session-revocation playbooks in member-a and the stale-key playbook in the hub all assumed their roles |
 
 ### Cost
 
@@ -260,7 +260,7 @@ No defect in the released code: every claim held.
 
 ### What this run does not prove
 
-- **The Wiz bridge, and patch now** (unreleased). Run 12 covers them.
+- **The Wiz bridge, and patch now** (2.3.0). Run 12 covers them.
 - **Cross-region aggregation and a real account outside the deployment** as
   the source of claim 11 in this version. Run 2 showed the latter with a
   delivered finding.

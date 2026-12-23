@@ -87,6 +87,30 @@ table replacement is needed. Its TTL remains 24 hours; choose an approval
 timeout no longer than that. Waiting Map iterations count toward the five
 active-finding limit.
 
+## Upgrade to 2.3.0
+
+From 2.1 or earlier, follow "Upgrade to 2.2.0" below too.
+
+1. In org mode, apply modules/playbook-roles in each member account before
+   upgrading the hub. It adds `<prefix>-patch-automation-role` and lets the
+   member execution role pass it. Until then a `PatchWindowsInstance` run in
+   that account fails; the other playbooks are unaffected.
+2. The trust policy of every playbook automation role now also requires
+   `aws:SourceAccount` and `aws:SourceArn` of this account's automation
+   executions. If you start these playbooks yourself, keep doing it in the
+   account that owns the role.
+3. If `enable_wiz_finding_bridge` is on, set `wiz_finding_bridge`, at least
+   its `resource_id_field_path`. Before 2.3.0 the root module had no way to
+   set it, so every Wiz finding named a placeholder resource. Once it is set,
+   policies that match those findings start to act: review their modes first.
+4. With `enable_lambda_reserved_concurrency = false`, the Wiz bridge function
+   gives up its reserved concurrency of 5.
+5. Patching is off until you turn it on. Nothing runs `PatchWindowsInstance`
+   until you add a policy for it or set up [Patch now](#patch-now).
+6. If you run Terraform from a clone, `terraform/.terraform.lock.hcl` is now
+   in the repository. Move your own copy aside before you pull, then run
+   `terraform init`.
+
 ## Upgrade to 2.2.0
 
 1. Drain or stop executions waiting for approval first. An execution started

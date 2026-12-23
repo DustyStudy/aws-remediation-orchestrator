@@ -6,6 +6,16 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-23
+
+Adds org-wide Windows patching, lets the Wiz bridge name real resources, and
+is the first version run live in AWS GovCloud.
+
+Upgrade notes: in org mode, apply `modules/playbook-roles` in each member
+account before the hub. If you use the Wiz bridge from the root module, set
+`wiz_finding_bridge`; without it no playbook can act on a Wiz finding. See
+`docs/OPERATIONS.md` "Upgrade to 2.3.0".
+
 ### Documentation
 - Live run 11: AWS GovCloud. Live run 12: the Wiz bridge and patch now, which
   `examples/org-mode/live_test_intake.py` reproduces. The example takes
@@ -27,7 +37,6 @@ follow [Semantic Versioning](https://semver.org/).
 - Playbook automation role trust adds `aws:SourceAccount` and
   `aws:SourceArn` (`automation-execution/*` in the same account).
 - patch-now sets `AWS_USE_FIPS_ENDPOINT=true` for an `aws-us-gov` role.
-- README badge no longer claims GovCloud was live-tested.
 - CI installs Terraform 1.17.2 instead of the newest release at run time
   (`terraform_version` in `lint-and-scan.yml`), after an unconfirmed
   [report](https://www.aikido.dev/blog/stolen-hashicorp-release-keys-users-at-risk)
@@ -121,6 +130,10 @@ follow [Semantic Versioning](https://semver.org/).
   account (if the hub is listed) follows the policy's mode, so keep Wiz
   policies `approval_required`. A workflow timeout's ledger row keeps
   `rerouted_from_account_id` but not `mode_forced_by`.
+
+### Maintenance
+- GitHub Actions: harden-runner 2.24.0, codeql-action 4.39.7,
+  checkov-action 12.3151.0. Dev: ruff 0.17.7, boto3 1.45.0.
 
 ## [2.2.0] - 2026-12-05
 
@@ -482,7 +495,8 @@ Found during the real-account run in `docs/PROOF.md`:
 - The KMS key policy did not allow the Step Functions and API Gateway log
   groups, so their creation failed.
 
-[Unreleased]: https://github.com/DustyStudy/aws-remediation-orchestrator/compare/v2.2.0...HEAD
+[Unreleased]: https://github.com/DustyStudy/aws-remediation-orchestrator/compare/v2.3.0...HEAD
+[2.3.0]: https://github.com/DustyStudy/aws-remediation-orchestrator/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/DustyStudy/aws-remediation-orchestrator/compare/v2.1.1...v2.2.0
 [2.1.1]: https://github.com/DustyStudy/aws-remediation-orchestrator/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/DustyStudy/aws-remediation-orchestrator/compare/v2.0.1...v2.1.0
