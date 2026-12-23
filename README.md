@@ -21,11 +21,25 @@ Automation. Terraform builds ARNs for the selected AWS partition, including GovC
   breaker, an email approval gate and an audit ledger.
 - **Result:** [end-to-end runs in real AWS accounts](docs/PROOF.md):
   once in a single account, then across the accounts of an AWS
-  organization, where all six playbooks changed real resources.
+  organization, where all seven playbooks changed real resources.
   The runs found defects that `terraform validate`, tflint, Checkov, ruff
   and pytest all missed, including an approval callback and a circuit
   breaker that could never succeed. All are fixed, and the proof doc lists
   what the runs did not cover.
+
+## What's new in 2.3.0
+
+- **Windows patching.** A seventh playbook, `PatchWindowsInstance`, and a
+  [Patch now](docs/OPERATIONS.md#patch-now) workflow that patches every
+  managed Windows server in the hub and member accounts.
+- **Wiz findings can act on real resources.** `wiz_finding_bridge` tells the
+  bridge where your payload names the resource, and a Wiz CVE can lead to a
+  patch in the member account that owns the instance, after approval.
+- **Live-tested in AWS GovCloud**, and playbook roles now trust only
+  automation runs in their own account.
+
+Read [Upgrade to 2.3.0](docs/OPERATIONS.md#upgrade-to-230) first, and the
+[changelog](CHANGELOG.md) for everything else.
 
 ## How it works
 
@@ -183,10 +197,10 @@ holds the rules for Claude Code Review, and `.github/CODEOWNERS` lists the
 risky paths.
 `security-scan.yml` (Gitleaks, Trivy, zizmor) and `codeql.yml` run alongside.
 
-**Latest results (at the 2.2.0 tag, 2026-12-05; `main` has moved on):**
-compileall, ruff, pytest (285 passed), `terraform fmt`, `validate` and `test` (21 runs passed) all
-pass. These mock AWS. Live run 9 deployed the 2.2.0 candidate `788a88c`;
-live run 10 covered the three review fixes made after it (F32-F34).
+**Latest results (2.3.0, 2026-12-23):**
+compileall, ruff, pytest (372 passed), `terraform fmt`, `validate` and `test` (33 runs passed) all
+pass. These mock AWS. Live runs 10 to 12 deployed this version's code to
+commercial AWS and GovCloud, except one patch-now tag check added after them.
 [`RELEASE_CHECKLIST.md`](RELEASE_CHECKLIST.md) has the evidence and the
 checks still open.
 

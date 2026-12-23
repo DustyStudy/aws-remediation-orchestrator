@@ -98,6 +98,9 @@ publish approval or result emails or use the data key.
   into the hub's region from another region is blocked as
   `region_not_served`, because its tag check and its playbook would run
   against the hub's region (and S3 and IAM playbooks act globally).
+- **Upgrading to 2.3.0.** Re-apply `modules/playbook-roles` in each member
+  account before the hub: it adds the patch automation role and lets the
+  execution role pass it. Until then `PatchWindowsInstance` fails there.
 - **Upgrading to 2.2.0.** Re-apply `modules/playbook-roles` in each member
   account: the guardrails role gains the IAM tag reads above. Outside org
   mode, a deployment now acts only on findings from its own account;
