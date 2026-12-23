@@ -17,8 +17,8 @@ Status: `PASS`, `FAIL`, `OPEN` (not yet run), `BLOCKED` (needs owner action).
 |---|---|---|---|---|
 | R1 | compileall, ruff, pytest | All pass | PASS | Release branch, Windows, Python 3.12: compileall OK, ruff clean, 372 passed |
 | R2 | `terraform fmt -check`, `init -backend=false`, `validate`, `test`; `examples/org-mode` validate | All pass | PASS | Fresh clone of `9c948f0` (no Terraform change since), Terraform 1.16.6: fmt OK, valid, 33 test runs passed, org-mode valid. CI repeats all but org-mode on 1.17.2 |
-| R3 | CI on the release PR | All green | OPEN | Recorded after the PR's checks finish |
-| R4 | `pip install --require-hashes -r requirements-dev.txt` on Linux (CI) and Windows | Installs | OPEN | Linux: the CI Python job (R3). Windows: not repeated for 2.3.0 |
+| R3 | CI on the release PR | All green | PASS | PR #86 at `693d686`: Python, Terraform, CodeQL, Gitleaks, Trivy and zizmor green |
+| R4 | `pip install --require-hashes -r requirements-dev.txt` on Linux (CI) and Windows | Installs | PASS (Linux) | The CI Python job (R3). Windows not repeated for 2.3.0 |
 | R5 | Docs match the code | No stale statements | PASS | README, OPERATIONS (upgrade steps), ORG_MODE, SECURITY and PROOF updated for 2.3.0 |
 | R6 | CHANGELOG 2.3.0 entry covers every change since v2.2.0 | Present | PASS | `[2.3.0]` checked against `git log v2.2.0..f2af7e3` |
 | R7 | Independent review of the code since v2.2.0 | No unresolved findings | PASS | Codex review of the full diff: one confirmed defect, F1 below. It also reported `live_test_intake.py` as missing; the file is in the repository and was left out of the review copy. Codex reviewed #85 separately |
@@ -29,7 +29,7 @@ Status: `PASS`, `FAIL`, `OPEN` (not yet run), `BLOCKED` (needs owner action).
 
 | ID | Severity | Summary | Status |
 |---|---|---|---|
-| F1 | low (Codex: high) | `patch_now.py` read the `do-not-remediate` tag when it listed the nodes, not before each start, so a node tagged in between was still patched | FIXED: checked again before every start; regression test fails on the old script. Rated low because each account's nodes are listed just before its runs start |
+| F1 | low (Codex: high) | `patch_now.py` read the `do-not-remediate` tag when it listed the nodes, not before each start, so a node tagged in between was still patched | FIXED: checked again before every start; regression test fails on the old script. Rated low because each account's nodes are listed just before its runs start. Codex's confirm pass noted that a tag added in the instant between the check and the start call is still missed; accepted, as in the pipeline's own recheck |
 
 ## Not tested live
 
