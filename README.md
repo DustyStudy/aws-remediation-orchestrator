@@ -242,7 +242,7 @@ holding only `execute-api:Invoke` on the approval route approved a request
 and could do nothing else that was tried. The fixes made after run 9 held, and
 all seven findings of a timed-out execution were recorded. The deployment's
 fixed cost is about $2.70 a month, and a dry-run finding costs about
-[$0.0002](docs/PROOF.md#cost). Patch now, the Wiz bridge and GovCloud have not
+[$0.00025](docs/PROOF.md#cost). Patch now, the Wiz bridge and GovCloud have not
 run live.
 
 ## Repository layout

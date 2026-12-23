@@ -1,4 +1,4 @@
-"""Live test of what runs 1 to 9 left open.
+"""Live test of the main gaps runs 1 to 9 left open.
 
 Runs against the same examples/org-mode deployment as live_test.py:
 
@@ -22,8 +22,10 @@ Runs against the same examples/org-mode deployment as live_test.py:
     python live_test_gaps.py cleanup  ...
 
 The deployment needs external_ssm_document_arns from terraform.tfvars.example
-and approval_timeout_seconds of at least 600. setup adds its policies to the
-registry table and cleanup removes them.
+and approval_timeout_seconds of at least 900: scoped waits for IAM changes to
+apply while its request is open. setup adds its policies to the registry table
+and cleanup removes them. Run findings, events and timeout once per setup.
+cleanup can be rerun, also after a stage that failed or was killed.
 
 Two guardrails are reached by starting the execution directly, with an event
 shaped like Security Hub's: a finding from another region needs cross-region
@@ -250,7 +252,8 @@ def findings(hub, a, _b):
                      {"Type": "AwsIamRole", "Id": f"arn:{a.partition}:iam::{a.id}:role/{TAGGED_ROLE}"})
 
     bucket = s3_resource(a, a.bucket("bare-tagged"))
-    other_region = "us-east-1" if hub.region == "us-west-2" else "us-west-2"
+    pair = ("us-gov-west-1", "us-gov-east-1") if hub.partition == "aws-us-gov" else ("us-west-2", "us-east-1")
+    other_region = next(region for region in pair if region != hub.region)
     start(hub, "region-not-served",
           [raw_finding(a, "region-not-served", "live-test/gap-s3-name", bucket, region=other_region)])
     start(hub, "account-not-onboarded",
@@ -276,14 +279,23 @@ def events(_hub, a, _b):
     print(f"imported {EVENT_COUNT} findings in one call")
 
 
-def timeout(hub, a, _b):
+def set_time_limit(hub, seconds):
     sfn = hub.client("stepfunctions")
     arn = outputs()["state_machine_arn"]
-    original = sfn.describe_state_machine(stateMachineArn=arn)["definition"]
-    RUN["original_time_limit"] = json.loads(original)["TimeoutSeconds"]
+    definition = json.loads(sfn.describe_state_machine(stateMachineArn=arn)["definition"])
+    if definition["TimeoutSeconds"] != seconds:
+        sfn.update_state_machine(stateMachineArn=arn, definition=json.dumps({**definition, "TimeoutSeconds": seconds}))
+    return definition["TimeoutSeconds"]
+
+
+def timeout(hub, a, _b):
+    sfn = hub.client("stepfunctions")
+    if "original_time_limit" not in RUN:  # saved before the change, so cleanup can restore it after a kill
+        definition = sfn.describe_state_machine(stateMachineArn=outputs()["state_machine_arn"])["definition"]
+        RUN["original_time_limit"] = json.loads(definition)["TimeoutSeconds"]
+        STATE.write_text(json.dumps(RUN, indent=2))
     try:
-        sfn.update_state_machine(
-            stateMachineArn=arn, definition=json.dumps({**json.loads(original), "TimeoutSeconds": 120}))
+        set_time_limit(hub, 120)
         time.sleep(PROPAGATION_SECONDS)
         execution = start(hub, "timeout", [
             raw_finding(a, f"waiting-{n}", "live-test/gap-approval", role_resource(a, VICTIM_ROLE))
@@ -293,7 +305,7 @@ def timeout(hub, a, _b):
             time.sleep(10)
         print("execution", status)
     finally:
-        sfn.update_state_machine(stateMachineArn=arn, definition=original)
+        set_time_limit(hub, RUN["original_time_limit"])
 
 
 def usage(hub):
@@ -372,23 +384,41 @@ def collect(hub, a, b):
     write_evidence(EVIDENCE, evidence, {**accounts, OUTSIDE.label: OUTSIDE})
 
 
+def if_exists(call, **kwargs):
+    """Call a delete or list; None if the resource is already gone. Any other error is raised."""
+    try:
+        return call(**kwargs)
+    except ClientError as error:
+        if error.response["Error"]["Code"] not in (
+                "InvalidDocument", "NoSuchEntity", "NoSuchBucket", "NotFound", "QueueDoesNotExist",
+                "AWS.SimpleQueueService.NonExistentQueue"):
+            raise
+        return None
+
+
 def cleanup(hub, a, b):
-    resolve_findings({x.label: x for x in (hub, a, b)}, "live_test_gaps.py")
+    # First what weakens the deployment itself.
+    if_exists(hub.client("iam").delete_role_policy, RoleName=CALLBACK_ROLE, PolicyName=FAULT_POLICY)
+    if "original_time_limit" in RUN:
+        set_time_limit(hub, RUN["original_time_limit"])
     table = hub.session.resource("dynamodb").Table(outputs()["policy_table"])
     for item in policies(hub):
         table.delete_item(Key={"match_id": item["match_id"]})
-    hub.client("ssm").delete_document(Name=EXTERNAL_DOCUMENT)
-    if FAULT_POLICY in hub.client("iam").list_role_policies(RoleName=CALLBACK_ROLE)["PolicyNames"]:
-        hub.client("iam").delete_role_policy(RoleName=CALLBACK_ROLE, PolicyName=FAULT_POLICY)
-    for account, role in ((hub, APPROVER_ROLE), (hub, NO_GRANT_ROLE),(a, VICTIM_ROLE), (a, TAGGED_ROLE)):
+    resolve_findings({x.label: x for x in (hub, a, b)}, "live_test_gaps.py")
+    if_exists(hub.client("ssm").delete_document, Name=EXTERNAL_DOCUMENT)
+    for account, role in ((hub, APPROVER_ROLE), (hub, NO_GRANT_ROLE), (a, VICTIM_ROLE), (a, TAGGED_ROLE)):
         iam = account.client("iam")
-        for policy in iam.list_role_policies(RoleName=role)["PolicyNames"]:
+        for policy in (if_exists(iam.list_role_policies, RoleName=role) or {"PolicyNames": []})["PolicyNames"]:
             iam.delete_role_policy(RoleName=role, PolicyName=policy)
-        iam.delete_role(RoleName=role)
+        if_exists(iam.delete_role, RoleName=role)
     for suffix in BUCKETS:
-        a.client("s3").delete_bucket(Bucket=a.bucket(suffix))
-    hub.client("sns").unsubscribe(SubscriptionArn=RUN["subscription"])
-    hub.client("sqs").delete_queue(QueueUrl=RUN["queue_url"])
+        if_exists(a.client("s3").delete_bucket, Bucket=a.bucket(suffix))
+    if "subscription" in RUN:
+        if_exists(hub.client("sns").unsubscribe, SubscriptionArn=RUN["subscription"])
+    if "queue_url" in RUN:
+        if_exists(hub.client("sqs").delete_queue, QueueUrl=RUN["queue_url"])
+    RUN.clear()
+    RUN["findings"] = {}  # the next setup starts clean
     print("deleted the policies, document, roles, buckets and queue; resolved the findings")
 
 

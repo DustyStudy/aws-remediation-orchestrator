@@ -7,7 +7,7 @@
   "region": "us-east-1",
   "partition": "aws",
   "first_scoped_attempt": "The grant had not applied after two minutes of 403 responses, so the script stopped. Its request, findings.scoped-approver, timed out as a denial. scoped_approver records the rerun.",
-  "teardown": "Saved destroy plan: 148 destroyed, state empty. Read back in the three accounts: only the approval signing secret, in its recovery window",
+  "teardown": "Saved destroy plan: 148 destroyed, state empty. Read back in the three accounts: only the approval signing secret, in its recovery window, and the customer managed keys pending deletion",
   "billed_run_9_day": {
     "source": "Cost Explorer, 2026-12-05, unblended, estimated",
     "ssm_automation_steps": {

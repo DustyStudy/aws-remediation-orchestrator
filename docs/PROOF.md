@@ -57,8 +57,8 @@ rather than only the tool's output. Account IDs are masked.
 The same `examples/org-mode` hub and two member accounts, in `us-east-1`, at
 `2754835` on `main` (148 resources). That is newer than the `v2.2.0` tag: it
 adds the changes under `[Unreleased]` in the changelog.
-[`live_test_gaps.py`](../examples/org-mode/live_test_gaps.py) covers what
-runs 1 to 9 listed as not proven. Everything was destroyed afterwards. All
+[`live_test_gaps.py`](../examples/org-mode/live_test_gaps.py) covers the
+main items runs 1 to 9 listed as not proven. Everything was destroyed afterwards. All
 evidence is in [`proof/run-10.json`](proof/run-10.json).
 
 ### What was tested
@@ -67,6 +67,8 @@ evidence is in [`proof/run-10.json`](proof/run-10.json).
 |---|---|
 | **Policies** | Only the dry-run `default` was seeded, so no real finding could start a playbook. The script added five policies matching `live-test/` generator IDs and removed them afterwards |
 | **Approver** | `live-test-approver`, a hub role whose only permission was `execute-api:Invoke` on the `approval_invoke_arn` output |
+| **Variables** | The example's, with `approval_timeout_seconds = 900` |
+| **Submitted by** | The script, through `scripts/decide.py`'s `submit`, not a person at its prompt |
 | **Fault** | As in run 4: a temporary deny of `states:SendTaskSuccess` on the callback's role |
 | **Started directly** | Three executions were started with `StartExecution` and an event shaped like Security Hub's: the other-region finding, the finding from an account that is not onboarded (a made-up account ID), and the seven-finding batch |
 | **Shortened limit** | As in run 8, the deployed state machine's `TimeoutSeconds` was changed to 120 for one execution, then restored to 8,100 |
@@ -102,16 +104,18 @@ $0.022 in member-a on run 9's day.
 | Three CloudWatch alarms | $0.30 |
 | **Total, hub account** | **$2.70** |
 
-| Per finding | Step Functions states | Automation steps | About |
+| Per finding | Billed state transitions | Automation steps | About |
 |---|---|---|---|
-| Blocked | 7 | 0 | $0.0002 |
-| Dry run | 8 | 0 | $0.0002 |
-| `auto`, S3 playbook | 10 | 3 | $0.0063 |
-| Approved, session revocation | 14 | 2 | $0.0044 |
+| Blocked | 9 | 0 | $0.0002 |
+| Dry run | 10 | 0 | $0.00025 |
+| `auto`, S3 playbook | 12 | 3 | $0.0063 |
+| Approved, session revocation | 16 | 2 | $0.0044 |
 
-A thousand dry-run findings cost about $0.20. States cost $0.000025 each and
-Automation steps $0.002 each; Lambda adds under $0.00002 per finding at this
-run's average durations.
+A thousand dry-run findings cost about $0.25. Transitions cost $0.000025 each
+and include the execution's start and end, which AWS
+[also bills](https://aws.amazon.com/step-functions/pricing/). Automation steps
+cost $0.002 each. Lambda adds about $0.00002 per finding at this run's average
+durations.
 
 **What run 9 was billed.** On 2026-12-05 Cost Explorer shows $0.0385 for SSM
 Automation (19 steps and script time) and $0.0028 for the test instance and
@@ -429,10 +433,10 @@ No defect in the approval callback or the state machine: every claim held.
   function directly.
 - **A retry under a different session name being refused**, and a second
   approver. The DynamoDB condition requires the same ARN; the refusal itself
-  was not observed.
+  was not observed until run 10.
 - **A narrowly scoped approver.** The approver was an administrator; the
   `execute-api:Invoke` grant on `approval_invoke_arn` was not exercised on
-  its own.
+  its own until run 10.
 - **A batch delivered by Security Hub.** Every event so far has held one
   finding; run 10 confirmed that Security Hub sends one per event. More than
   five findings in one execution was also untested until run 10.
