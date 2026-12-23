@@ -1,8 +1,9 @@
 # Release checklist: 2.3.0
 
 Release branch: `release/2.3.0`, cut from `main` at `f2af7e3` (v2.2.0 plus
-#65, #66, #69 to #77 and #80 to #85). Updated 2026-12-23. The 2.2.0 checklist
-this file replaces is in git history at `f2af7e3`.
+#65, #66, #69 to #77 and #80 to #85). Updated 2026-12-23. **Released:** tag
+`v2.3.0` on `b821c27` (PR #86's merge), 2026-12-23. The 2.2.0 checklist this
+file replaces is in git history at `f2af7e3`.
 
 There is no open issue or pull request besides the release. Supported
 environments: Terraform >= 1.5 (>= 1.7 for `terraform test`), Python 3.12
@@ -23,7 +24,7 @@ Status: `PASS`, `FAIL`, `OPEN` (not yet run), `BLOCKED` (needs owner action).
 | R6 | CHANGELOG 2.3.0 entry covers every change since v2.2.0 | Present | PASS | `[2.3.0]` checked against `git log v2.2.0..f2af7e3` |
 | R7 | Independent review of the code since v2.2.0 | No unresolved findings | PASS | Codex review of the full diff: one confirmed defect, F1 below. It also reported `live_test_intake.py` as missing; the file is in the repository and was left out of the review copy. Codex reviewed #85 separately |
 | R8 | Live tests in real AWS accounts | Expected outcomes | PASS (gaps below) | Runs 10 to 12 in `docs/PROOF.md`: commercial hub and two members, GovCloud hub and one member, the Wiz bridge and patch now. Changed after run 12: a test output of the Wiz bridge module, the live-test script, and F1, which has unit tests only |
-| R9 | Full suite from a fresh clone and hash-pinned install on the release commit | All pass | OPEN | CI on the merge commit, before tagging |
+| R9 | Full suite from a fresh clone and hash-pinned install on the release commit | All pass | PASS (CI) | CI on `b821c27`, the tagged commit, before tagging: Lint and Security Scan (hash-pinned install, full suite), Security Scan, CodeQL and Scorecard green |
 
 ## Findings
 
