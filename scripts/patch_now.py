@@ -3,8 +3,8 @@
 Starts the shared PatchWindowsInstance playbook as rate-controlled automations
 (MaxConcurrency / MaxErrors), one per account, region and 50 nodes, and writes
 one ledger item per execution so the evidence export shows it. Checks the org
-circuit breaker before every start and skips instances tagged
-do-not-remediate=true. Run it with --dry-run first. See docs/OPERATIONS.md
+circuit breaker and the do-not-remediate=true tag before every start and skips
+tagged instances. Run it with --dry-run first. See docs/OPERATIONS.md
 "Patch now".
 """
 from __future__ import annotations
@@ -70,6 +70,16 @@ def parse_args(argv=None):
     return args
 
 
+def denylisted(ec2):
+    """IDs of the instances tagged do-not-remediate=true."""
+    pages = ec2.get_paginator("describe_instances").paginate(
+        Filters=[{"Name": "tag-key", "Values": [guardrails.DENYLIST_TAG_KEY]}])
+    return {instance["InstanceId"] for page in pages for reservation in page["Reservations"]
+            for instance in reservation["Instances"]
+            if any(t["Key"] == guardrails.DENYLIST_TAG_KEY and t.get("Value", "").lower() == "true"
+                   for t in instance.get("Tags", []))}
+
+
 def windows_nodes(ssm, ec2, target_tag):
     """Return (online targets, skipped notes, unmanaged) for Windows nodes.
 
@@ -89,15 +99,7 @@ def windows_nodes(ssm, ec2, target_tag):
             if node.get("PlatformType") == "Windows":
                 (online if node.get("PingStatus") == "Online" else offline).append(node["InstanceId"])
 
-    denied = set()
-    pages = ec2.get_paginator("describe_instances").paginate(
-        Filters=[{"Name": "tag-key", "Values": [guardrails.DENYLIST_TAG_KEY]}])
-    for page in pages:
-        for reservation in page["Reservations"]:
-            for instance in reservation["Instances"]:
-                if any(t["Key"] == guardrails.DENYLIST_TAG_KEY and t.get("Value", "").lower() == "true"
-                       for t in instance.get("Tags", [])):
-                    denied.add(instance["InstanceId"])
+    denied = denylisted(ec2)
 
     # Separate pass: the denylist check above must not depend on EC2's platform field.
     unmanaged = []
@@ -200,6 +202,13 @@ def run(args, session=None):
                     rows.append((account, region, len(chunk), "NOT STARTED: circuit breaker tripped"))
                     continue
                 try:
+                    # A node tagged since the listing. Block the whole chunk: other
+                    # nodes would mean another client token, so a rerun could repeat it.
+                    if tagged := denylisted(ec2).intersection(chunk):
+                        failed = True
+                        rows.append((account, region, len(chunk),
+                                     f"NOT STARTED: now tagged {guardrails.DENYLIST_TAG_KEY}: {', '.join(sorted(tagged))}"))
+                        continue
                     execution_id = ssm.start_automation_execution(
                         DocumentName=document,
                         Parameters={**parameters, "AutomationAssumeRole": [role]},

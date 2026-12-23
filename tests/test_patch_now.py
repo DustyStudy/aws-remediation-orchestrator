@@ -145,6 +145,21 @@ def test_do_not_remediate_and_hybrid_nodes_are_excluded(load_module):
     assert unmanaged == []
 
 
+def test_a_node_tagged_after_the_listing_is_not_patched(env):
+    module, session, _, hub_ssm, hub_ec2, member_ssm, table = env
+    untagged, tagged = _ec2(), _ec2(tagged=["i-0aaaaaaaaaaaaaaaa"])
+    # Listing: the denylist and the unmanaged pass. Then the check before the start.
+    hub_ec2.get_paginator.side_effect = [
+        untagged.get_paginator(), untagged.get_paginator(), tagged.get_paginator()]
+
+    rows, failed = module.run(module.parse_args(["--accounts", MEMBER]), session)
+
+    hub_ssm.start_automation_execution.assert_not_called()
+    member_ssm.start_automation_execution.assert_called_once()
+    assert failed and rows[0][3] == "NOT STARTED: now tagged do-not-remediate: i-0aaaaaaaaaaaaaaaa"
+    assert table.put_item.call_count == 1
+
+
 def test_windows_ec2_unknown_to_ssm_is_reported_and_known_nodes_are_not(load_module):
     module = load_module(SCRIPT)
     ssm = _ssm([_node("i-0aaaaaaaaaaaaaaaa"), _node("i-0bbbbbbbbbbbbbbbb", ping="ConnectionLost"),

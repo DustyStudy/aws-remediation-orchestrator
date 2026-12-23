@@ -198,9 +198,9 @@ risky paths.
 `security-scan.yml` (Gitleaks, Trivy, zizmor) and `codeql.yml` run alongside.
 
 **Latest results (2.3.0, 2026-12-23):**
-compileall, ruff, pytest (371 passed), `terraform fmt`, `validate` and `test` (33 runs passed) all
+compileall, ruff, pytest (372 passed), `terraform fmt`, `validate` and `test` (33 runs passed) all
 pass. These mock AWS. Live runs 10 to 12 deployed this version's code to
-commercial AWS and GovCloud before the tag.
+commercial AWS and GovCloud, except one patch-now tag check added after them.
 [`RELEASE_CHECKLIST.md`](RELEASE_CHECKLIST.md) has the evidence and the
 checks still open.
 

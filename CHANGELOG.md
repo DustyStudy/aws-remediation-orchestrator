@@ -68,7 +68,8 @@ account before the hub. If you use the Wiz bridge from the root module, set
 - "Patch now": `.github/workflows/patch-now.yml` (manual, OIDC, `patch-now`
   environment, dry run by default) runs `scripts/patch_now.py`, which starts
   rate-controlled runs of the playbook on every Windows node in the hub and
-  member accounts, honours the circuit breaker and writes ledger items
+  member accounts, checks the circuit breaker and the `do-not-remediate` tag
+  before every start, and writes ledger items
   (`generator_id` `patch_now`).
 - `scripts/patch_now.py` lists, per account and region, Windows EC2
   instances SSM does not manage (so not patched), with a total and a

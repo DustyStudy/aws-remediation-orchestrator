@@ -188,7 +188,11 @@ account and the member accounts, for example CVE-2026-105519 (IIS RCE).
   and checks it again before every start: tripping it mid-run stops the
   remaining starts, which the summary lists as not started. As in the
   pipeline, a missing parameter counts as not paused.
-- EC2 instances tagged `do-not-remediate=true` are excluded and listed.
+- EC2 instances tagged `do-not-remediate=true` are excluded and listed. The
+  tag is checked again before every start: if a node in a batch has gained
+  it, that batch is not started and the run fails; start a new run. Tagging
+  a node does not stop an execution that has already started; cancel it in
+  Systems Manager.
   Hybrid nodes (`mi-*`) can't be checked that way, so they are skipped and
   listed too.
 - Each start carries a client token from the run ID (`GITHUB_RUN_ID` or
