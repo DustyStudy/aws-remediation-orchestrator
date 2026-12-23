@@ -16,3 +16,11 @@ output "sns_topic_arn" {
   description = "ARN of the SNS topic used for bridged notifications."
   value       = aws_sns_topic.audit.arn
 }
+
+output "function_settings" {
+  value = {
+    environment                    = aws_lambda_function.bridge.environment[0].variables
+    reserved_concurrent_executions = aws_lambda_function.bridge.reserved_concurrent_executions
+  }
+  description = "The bridge function's effective field paths and other settings."
+}

@@ -390,7 +390,7 @@ def if_exists(call, **kwargs):
         return call(**kwargs)
     except ClientError as error:
         if error.response["Error"]["Code"] not in (
-                "InvalidDocument", "NoSuchEntity", "NoSuchBucket", "NotFound", "QueueDoesNotExist",
+                "InvalidDocument", "InvalidGroup.NotFound", "NoSuchEntity", "NoSuchBucket", "NotFound", "QueueDoesNotExist",
                 "AWS.SimpleQueueService.NonExistentQueue"):
             raise
         return None

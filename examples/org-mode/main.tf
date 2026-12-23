@@ -90,6 +90,24 @@ variable "external_ssm_document_arns" {
   default     = []
 }
 
+variable "enable_wiz_finding_bridge" {
+  type        = bool
+  description = "Deploy the Wiz webhook endpoint."
+  default     = false
+}
+
+variable "wiz_finding_bridge" {
+  type        = any
+  description = "Settings for the Wiz webhook endpoint. See terraform/variables.tf."
+  default     = {}
+}
+
+variable "patch_now_github_repository" {
+  type        = any
+  description = "GitHub repository whose patch-now workflow may patch these accounts. See terraform/variables.tf."
+  default     = null
+}
+
 provider "aws" {
   region  = var.region
   profile = var.hub_profile
@@ -119,6 +137,9 @@ module "orchestrator" {
   stale_key_max_age_days             = var.stale_key_max_age_days
   stale_key_exempt_tag_key           = var.stale_key_exempt_tag_key
   external_ssm_document_arns         = var.external_ssm_document_arns
+  enable_wiz_finding_bridge          = var.enable_wiz_finding_bridge
+  wiz_finding_bridge                 = var.wiz_finding_bridge
+  patch_now_github_repository        = var.patch_now_github_repository
 }
 
 module "member_a" {
@@ -152,6 +173,9 @@ output "orchestrator" {
     evidence_bucket        = module.orchestrator.evidence_bucket_name
     circuit_breaker_param  = module.orchestrator.circuit_breaker_parameter_name
     notification_topic_arn = module.orchestrator.notification_topic_arn
+    wiz_webhook_url_base   = module.orchestrator.wiz_webhook_url_base
+    wiz_webhook_secret_arn = module.orchestrator.wiz_webhook_secret_arn
+    patch_now_role_arn     = module.orchestrator.patch_now_role_arn
   }
   description = "What live_test.py and an operator need from the hub."
 }

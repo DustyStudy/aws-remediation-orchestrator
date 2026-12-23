@@ -25,6 +25,22 @@ external_ssm_document_arns = [
   "arn:aws:ssm:us-east-1:333333333333:document/orch-live-test-S3PublicAccessRemediation",
 ]
 
+# Only for live_test_intake.py: the Wiz webhook endpoint, with paths matching
+# that script's payloads, and the repository that runs patch-now.yml.
+# enable_wiz_finding_bridge = true
+# wiz_finding_bridge = {
+#   severity_field_path         = "issue.severity"
+#   title_field_path            = "issue.name"
+#   resource_field_path         = "issue.entity"
+#   resource_id_field_path      = "issue.entity.id"
+#   id_field_path               = "issue.id"
+#   vulnerability_id_field_path = "issue.cve"
+#   resource_region_field_path  = "issue.entity.region"
+#   resource_account_field_path = "issue.entity.account"
+#   ec2_target_account_ids      = ["111111111111"]
+# }
+# patch_now_github_repository = { owner = "example-org", name = "patch-now", owner_id = "123456", repository_id = "456789" }
+
 policy_registry_seed = {
   default = {
     match_field = "type_prefix"

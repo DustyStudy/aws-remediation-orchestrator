@@ -12,6 +12,7 @@ variable "notification_email" {
 
 variable "minimum_severity" {
   type        = string
+  nullable    = false
   description = <<-EOT
     Lowest severity to import and notify on: CRITICAL, HIGH, MEDIUM, LOW,
     or INFORMATIONAL. A finding whose severity can't be resolved from
@@ -28,18 +29,21 @@ variable "minimum_severity" {
 
 variable "severity_field_path" {
   type        = string
+  nullable    = false
   description = "Dot-notation path to the severity field in the Wiz webhook payload."
   default     = "severity"
 }
 
 variable "title_field_path" {
   type        = string
+  nullable    = false
   description = "Dot-notation path to a human-readable title/rule-name field in the payload."
   default     = "title"
 }
 
 variable "resource_field_path" {
   type        = string
+  nullable    = false
   description = <<-EOT
     Dot-notation path to a resource object/identifier field in the
     payload. Defaults to "primaryResource", an object in Wiz's schema -
@@ -51,6 +55,7 @@ variable "resource_field_path" {
 
 variable "resource_id_field_path" {
   type        = string
+  nullable    = false
   description = <<-EOT
     Dot-notation path to a string naming the resource, ideally its AWS
     ARN, used as the imported finding's Resources[0].Id. Playbooks need
@@ -63,6 +68,7 @@ variable "resource_id_field_path" {
 
 variable "id_field_path" {
   type        = string
+  nullable    = false
   description = "Dot-notation path to Wiz's own id for the issue. Repeat deliveries with the same id update one Security Hub finding. If it doesn't resolve, a hash of the payload is used."
   default     = "id"
 }
@@ -75,6 +81,7 @@ variable "vulnerability_id_field_path" {
 
 variable "ec2_target_account_ids" {
   type        = list(string)
+  nullable    = false
   description = "Accounts whose EC2 instances a Wiz finding may name as an AwsEc2Instance resource, which the orchestrator then acts on in that account. List this account too if its instances are in scope. Empty (the default) keeps every resource as Other, so a leaked webhook URL can't aim a playbook at any instance."
   default     = []
 
@@ -94,6 +101,12 @@ variable "resource_account_field_path" {
   type        = string
   description = "Dot-notation path to the EC2 instance's 12-digit account id. Needed only when resource_id_field_path resolves to a bare instance id (i-...) instead of an instance ARN. Null by default."
   default     = null
+}
+
+variable "reserved_concurrent_executions" {
+  type        = number
+  description = "Reserved concurrency for the bridge function. Null reserves none, for an account whose Lambda concurrency limit is too low to reserve any."
+  default     = 5
 }
 
 variable "code_signing_config_arn" {

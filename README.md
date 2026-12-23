@@ -2,14 +2,14 @@
 
 [![Lint and Security Scan](https://github.com/DustyStudy/aws-remediation-orchestrator/actions/workflows/lint-and-scan.yml/badge.svg)](https://github.com/DustyStudy/aws-remediation-orchestrator/actions/workflows/lint-and-scan.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![AWS](https://img.shields.io/badge/AWS-partition--aware%20(GovCloud%20not%20live--tested)-orange)](docs/PROOF.md)
+[![AWS](https://img.shields.io/badge/AWS-partition--aware%20(live--tested%20in%20GovCloud)-orange)](docs/PROOF.md)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/DustyStudy/aws-remediation-orchestrator/badge)](https://scorecard.dev/viewer/?uri=github.com/DustyStudy/aws-remediation-orchestrator)
 
 An event-driven engine that turns AWS Security Hub findings into
 **governed, auditable** remediation - policy-driven routing, blast-radius
 guardrails, a human approval gate for disruptive actions, and a
 compliance-evidence export - built on Step Functions, Lambda, and SSM
-Automation. Terraform builds ARNs for the selected AWS partition, including GovCloud. The [live deployment record](docs/PROOF.md) covers commercial AWS.
+Automation. Terraform builds ARNs for the selected AWS partition, including GovCloud. The [live deployment record](docs/PROOF.md) covers commercial AWS and GovCloud.
 
 [Follow one finding from detection to evidence](docs/CASE-STUDY.md).
 
@@ -203,7 +203,7 @@ the call is made:
 | How DynamoDB parses an expression | `consumed` is a reserved word, so the approval callback's update raised `ValidationException` instead of the conditional-check error the handler caught | `ExpressionAttributeNames` in both expressions |
 | Account quotas | A new account's Lambda concurrency limit can be 10, below the reserved concurrency the functions asked for | `enable_lambda_reserved_concurrency` |
 
-Ten runs so far. The first, in one account, carried a real finding through a
+Twelve runs so far. The first, in one account, carried a real finding through a
 real human deny click. The second ran org mode across four accounts:
 playbooks remediated real buckets, a security group and a role in three
 accounts, and the rate limit, circuit breaker, tag denylist and evidence
@@ -242,8 +242,16 @@ holding only `execute-api:Invoke` on the approval route approved a request
 and could do nothing else that was tried. The fixes made after run 9 held, and
 all seven findings of a timed-out execution were recorded. The deployment's
 fixed cost is about $2.70 a month, and a dry-run finding costs about
-[$0.00025](docs/PROOF.md#cost). Patch now, the Wiz bridge and GovCloud have not
-run live.
+[$0.00025](docs/PROOF.md#cost).
+
+Run 11 (2026-12-23) repeated those checks in AWS GovCloud (`us-gov-west-1`),
+with one hub and one member. All of them held, and the evidence export
+matched the ledger.
+
+Run 12 (2026-12-23) tested the Wiz bridge and patch now. Made-up Wiz issues
+reached a playbook in the hub and, once approved, one in a member account. The
+patch-now workflow signed in from GitHub and installed real Windows updates.
+It found four defects, all fixed. A real Wiz tenant's payload is untested.
 
 ## Repository layout
 
