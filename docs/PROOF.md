@@ -2,13 +2,17 @@
 
 > Runs 1 to 3 predate the IAM-authenticated POST approval flow and batch Map
 > processing; the email clicks they describe refer to that older version.
-> Runs 4 to 9 cover the current flow. Use [OPERATIONS.md](OPERATIONS.md) for
+> Runs 4 to 10 cover the current flow. Use [OPERATIONS.md](OPERATIONS.md) for
 > submissions and upgrades.
 
-Nine live runs against real AWS accounts, each checked against AWS's own
+Ten live runs against real AWS accounts, each checked against AWS's own
 records (Step Functions history, DynamoDB, SSM Automation, CloudTrail)
 rather than only the tool's output. Account IDs are masked.
 
+- [Run 10 (2026-12-23)](#run-10-2026-12-23-the-scoped-approver-the-post-run-9-fixes-event-size-and-cost):
+  what the earlier runs left open, on `main` after 2.2.0. An approver role
+  holding one permission, the fixes made after run 9, one finding per
+  Security Hub event, timeout records for a seven-finding batch, and cost.
 - [Run 9 (2026-12-05)](#run-9-2026-12-05-the-220-release-candidate):
   the 2.2.0 candidate. IAM-signed approve, deny and timeout, the bucket
   owner check, dry-run findings left out of the rate limit, and evidence
@@ -47,6 +51,105 @@ rather than only the tool's output. Account IDs are masked.
 - [Run 1 (2026-09-22)](#run-1-2026-09-22-single-account-pipeline-and-approval):
   one account. The finding pipeline, the policy fallback and the
   approval gate with a real email click.
+
+## Run 10 (2026-12-23): the scoped approver, the post-run-9 fixes, event size and cost
+
+The same `examples/org-mode` hub and two member accounts, in `us-east-1`, at
+`2754835` on `main` (148 resources). That is newer than the `v2.2.0` tag: it
+adds the changes under `[Unreleased]` in the changelog.
+[`live_test_gaps.py`](../examples/org-mode/live_test_gaps.py) covers what
+runs 1 to 9 listed as not proven. Everything was destroyed afterwards. All
+evidence is in [`proof/run-10.json`](proof/run-10.json).
+
+### What was tested
+
+| | |
+|---|---|
+| **Policies** | Only the dry-run `default` was seeded, so no real finding could start a playbook. The script added five policies matching `live-test/` generator IDs and removed them afterwards |
+| **Approver** | `live-test-approver`, a hub role whose only permission was `execute-api:Invoke` on the `approval_invoke_arn` output |
+| **Fault** | As in run 4: a temporary deny of `states:SendTaskSuccess` on the callback's role |
+| **Started directly** | Three executions were started with `StartExecution` and an event shaped like Security Hub's: the other-region finding, the finding from an account that is not onboarded (a made-up account ID), and the seven-finding batch |
+| **Shortened limit** | As in run 8, the deployed state machine's `TimeoutSeconds` was changed to 120 for one execution, then restored to 8,100 |
+
+### Claims and evidence
+
+| # | Claim | Result | Evidence |
+|---|---|---|---|
+| 1 | `execute-api:Invoke` on `approval_invoke_arn` is enough to approve | **Proven** | The scoped role's Approve returned HTTP 200. Ledger `executed`, `decided_by` `live-test-approver/approver-one`; `RevokeRoleSessions` `Success` in member-a |
+| 2 | A role without that grant is refused by IAM | **Proven** | HTTP 403 `Forbidden`; the pending request was unchanged |
+| 3 | The scoped role can do nothing else that was tried | **Proven** | Reading the ledger, listing executions and reading the circuit breaker: `AccessDeniedException` |
+| 4 | A reserved decision cannot be retried by another session of the same role | **Proven** | With delivery blocked, `approver-one` got 503 and reserved the decision; the same Approve from `approver-two` got 409; `approver-one` then delivered it |
+| 5 | Security Hub sends one finding per event | **Proven** | 12 findings imported in one `BatchImportFindings` call started 12 executions with one finding each. AWS [documents this](https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-cwe-integration-types.html) for imported findings and for custom actions |
+| 6 | A bare bucket name of type `Other` honors `do-not-remediate` (F32) | **Proven** | The tagged bucket: `blocked`, `resource_tagged_do_not_remediate`, still unchanged. The untagged one: `executed`, Block Public Access on |
+| 7 | This deployment's S3 document named by ARN still gets `AccountId` (F33) | **Proven** | The member-a automation ran with `AccountId` = member-a, `Success` |
+| 8 | An external document sharing the S3 document's suffix gets no `AccountId` (F33) | **Proven** | It declares no such parameter, which SSM would reject; `Success` with `ResourceArn` and `FindingId` only |
+| 9 | The stale-key playbook refuses an ARN with no partition (F34) | **Proven** | Started directly with `arn::iam::...`: `Failed`, "is not an IAM user ARN" |
+| 10 | `do-not-remediate` on an IAM role stops the playbook | **Proven** | `blocked`, `principal_tagged_do_not_remediate`, both when the finding names the role's credentials and when the role is the resource. The role gained no policy |
+| 11 | Findings from another region and from an account that is not onboarded are blocked | **Proven** | `region_not_served` and `account_not_onboarded` |
+| 12 | Every finding of a timed-out execution gets a ledger item, including ones that never started (2.1.1) | **Proven** | Seven findings needing approval in one execution: five waited, two never entered the Map, and all seven are `timed_out` |
+| 13 | The playbook roles' `SourceAccount` and `SourceArn` trust conditions work (unreleased) | **Proven for three of seven roles** | The S3 and session-revocation playbooks in member-a and the stale-key playbook in the hub all assumed their roles |
+
+### Cost
+
+List prices are for `us-east-1`, read from the AWS Price List API on
+2026-12-23. The Automation step price is the billed rate: 11 steps cost
+$0.022 in member-a on run 9's day.
+
+| Fixed, per month | |
+|---|---|
+| Two customer managed keys, at $1.00 per key version (rotation adds versions) | $2.00 |
+| One Secrets Manager secret | $0.40 |
+| Three CloudWatch alarms | $0.30 |
+| **Total, hub account** | **$2.70** |
+
+| Per finding | Step Functions states | Automation steps | About |
+|---|---|---|---|
+| Blocked | 7 | 0 | $0.0002 |
+| Dry run | 8 | 0 | $0.0002 |
+| `auto`, S3 playbook | 10 | 3 | $0.0063 |
+| Approved, session revocation | 14 | 2 | $0.0044 |
+
+A thousand dry-run findings cost about $0.20. States cost $0.000025 each and
+Automation steps $0.002 each; Lambda adds under $0.00002 per finding at this
+run's average durations.
+
+**What run 9 was billed.** On 2026-12-05 Cost Explorer shows $0.0385 for SSM
+Automation (19 steps and script time) and $0.0028 for the test instance and
+its public address: **about four cents** across the three accounts. Its 234
+state transitions, 103 Lambda requests and 15 GB-seconds in the hub were
+billed at zero (free tier); at list price they are under one cent.
+
+### What running it for real found
+
+No defect in the released code: every claim held.
+
+- **A new approver grant took over two minutes to apply.** API Gateway kept
+  answering `Forbidden` for more than two minutes after the policy was
+  attached. The script's first version gave up, and its request timed out as
+  a denial. The rerun, with the grant in place, passed.
+- **A removed deny again kept applying for over four minutes** (16 further
+  503 responses), as in run 4.
+- The account ID check in `live_test.py` rejected a UUID ending in twelve
+  digits. It now ignores UUIDs.
+
+### What this run does not prove
+
+- **The Wiz bridge, and patch now** (unreleased). Unit tests
+  cover them.
+- **Cross-region aggregation and a real account outside the deployment** as
+  the source of claim 11 in this version. Run 2 showed the latter with a
+  delivered finding.
+- **An Identity Center permission set as the approver.** The approver was an
+  IAM role.
+- **Cost not itemized above:** KMS and DynamoDB requests, S3, logs, X-Ray and
+  notifications. This run's own bill had not settled.
+- **GovCloud, and regions other than `us-east-1`.**
+
+### What it left behind
+
+The approval signing secret is in its Secrets Manager recovery window and
+the customer managed keys are pending deletion. A read of the three accounts
+found nothing else with the run's names.
 
 ## Run 9 (2026-12-05): the 2.2.0 release candidate
 
@@ -97,6 +200,7 @@ The do-not-remediate tag on an IAM principal, the `region_not_served` and
 `account_not_onboarded` blocks, and the approval delivery recovery
 (`live_test_approval.py`) were not run; unit tests cover them. The fixes
 made after this run (F32-F34 in `RELEASE_CHECKLIST.md`) were not deployed.
+Run 10 covers the tag, both blocks and F32-F34.
 
 ### What it left behind
 
@@ -135,7 +239,7 @@ afterwards. All evidence is in [`proof/run-8.json`](proof/run-8.json).
   ledger item, and its pending approval stays unconsumed. The alarm and
   the execution history are the only trace. Fixed after the run (see
   CHANGELOG `[Unreleased]`): a `record_timeout` function now writes a
-  `timed_out` ledger item for each such finding. That fix has not been run
+  `timed_out` ledger item for each such finding. Run 10 proved that fix
   live.
 
 ### What this run does not prove
@@ -330,7 +434,8 @@ No defect in the approval callback or the state machine: every claim held.
   `execute-api:Invoke` grant on `approval_invoke_arn` was not exercised on
   its own.
 - **A batch delivered by Security Hub.** Every event so far has held one
-  finding. More than five findings in one execution is also untested.
+  finding; run 10 confirmed that Security Hub sends one per event. More than
+  five findings in one execution was also untested until run 10.
 - **Policy-lookup, guardrail and ledger-write failures, and the workflow
   alarms firing.** Covered by the mocked Terraform test; the three alarms
   stayed `OK`.

@@ -19,6 +19,11 @@ approval_timeout_seconds = 600
 stale_key_max_age_days   = -1
 stale_key_exempt_tag_key = "break-glass"
 
+# Only for live_test_gaps.py, which creates this document in the hub account.
+external_ssm_document_arns = [
+  "arn:aws:ssm:us-east-1:333333333333:document/orch-live-test-S3PublicAccessRemediation",
+]
+
 policy_registry_seed = {
   default = {
     match_field = "type_prefix"

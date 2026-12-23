@@ -18,7 +18,8 @@ and does not follow redirects. Signed links stay out of shell history.
 
 The role needs an identity policy granting `execute-api:Invoke` on the
 `approval_invoke_arn` Terraform output. Grant this narrowly to designated
-approvers in the API's account. This module does not assign organization-wide
+approvers in the API's account. A new grant can take a few minutes to apply; until
+then the API answers `Forbidden` (over two minutes in live run 10). This module does not assign organization-wide
 approval rights or modify Identity Center permission sets.
 
 ## Recover delivery
@@ -222,5 +223,5 @@ batches, read-only GETs, unauthenticated submissions, delivery retry, conflictin
 decisions, closed tokens and stable ledger keys.
 
 These checks are not a live deployment record. Run 4 in [PROOF.md](PROOF.md)
-is the live record for the approval and batch paths; runs 1 to 3 are evidence
-for their recorded versions.
+is the live record for the approval and batch paths, and run 10 for a narrowly
+scoped approver; runs 1 to 3 are evidence for their recorded versions.

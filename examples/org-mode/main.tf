@@ -84,6 +84,12 @@ variable "stale_key_exempt_tag_key" {
   default     = ""
 }
 
+variable "external_ssm_document_arns" {
+  type        = list(string)
+  description = "Documents owned by other deployments that a policy may run in the hub."
+  default     = []
+}
+
 provider "aws" {
   region  = var.region
   profile = var.hub_profile
@@ -112,6 +118,7 @@ module "orchestrator" {
   approval_timeout_seconds           = var.approval_timeout_seconds
   stale_key_max_age_days             = var.stale_key_max_age_days
   stale_key_exempt_tag_key           = var.stale_key_exempt_tag_key
+  external_ssm_document_arns         = var.external_ssm_document_arns
 }
 
 module "member_a" {
@@ -140,6 +147,8 @@ output "orchestrator" {
   value = {
     state_machine_arn      = module.orchestrator.state_machine_arn
     ledger_table           = module.orchestrator.remediation_ledger_table_name
+    policy_table           = module.orchestrator.policy_registry_table_name
+    approval_invoke_arn    = module.orchestrator.approval_invoke_arn
     evidence_bucket        = module.orchestrator.evidence_bucket_name
     circuit_breaker_param  = module.orchestrator.circuit_breaker_parameter_name
     notification_topic_arn = module.orchestrator.notification_topic_arn

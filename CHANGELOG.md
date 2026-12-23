@@ -6,6 +6,15 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Documentation
+- Live run 10 (`docs/PROOF.md`): a narrowly scoped approver, the F32-F34
+  fixes, the principal tag, region and account blocks, timeout records for a
+  seven-finding batch, and cost. `examples/org-mode/live_test_gaps.py`
+  reproduces it; the example takes `external_ssm_document_arns` and outputs
+  `policy_table` and `approval_invoke_arn`.
+- Security Hub sends one finding per event, so the docs no longer describe a
+  batch delivered by Security Hub as an open test.
+
 ### Security
 - `patch_now_github_repository` creates the patch-now OIDC role, trusted only
   for the repository's `patch-now` environment subject (`aud`
