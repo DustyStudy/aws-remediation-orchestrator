@@ -252,7 +252,7 @@ The limit was shortened by hand, so the run does not show the default
 7,800-second limit expiring. It shows that Step Functions enforces
 whatever top-level limit the definition carries, and run 8's first check
 shows that the module deploys the default. A batch with more than five
-findings waiting for approval at once was not tested.
+findings waiting for approval at once was not tested until run 10.
 
 ### What it left behind
 
