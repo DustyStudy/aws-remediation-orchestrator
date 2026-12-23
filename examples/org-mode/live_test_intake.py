@@ -168,7 +168,7 @@ def post(step, token, payload):
     finally:
         connection.close()
     RUN.setdefault("deliveries", []).append(result)
-    print(result)
+    print(step, response.status)
     return response.status
 
 
