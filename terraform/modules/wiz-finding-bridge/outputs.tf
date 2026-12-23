@@ -20,7 +20,7 @@ output "sns_topic_arn" {
 output "function_settings" {
   value = {
     environment                    = aws_lambda_function.bridge.environment[0].variables
-    reserved_concurrent_executions = var.reserved_concurrent_executions
+    reserved_concurrent_executions = aws_lambda_function.bridge.reserved_concurrent_executions
   }
   description = "The bridge function's effective field paths and other settings."
 }
