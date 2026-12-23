@@ -188,7 +188,20 @@ OIDC subject `repo:<owner>/<repo>:environment:patch-now` with audience
 `sts.amazonaws.com`, so only a job in that environment (after its
 reviewer and branch checks) can assume it. The account must already have
 the `token.actions.githubusercontent.com` OIDC identity provider. Set
-`PATCH_NOW_ROLE_ARN` to the `patch_now_role_arn` output. If your
+`PATCH_NOW_ROLE_ARN` to the `patch_now_role_arn` output.
+
+GitHub puts numeric IDs in the subject
+(`repo:<owner>@<owner id>/<repo>@<repo id>:environment:patch-now`) for every
+repository created after July 15, 2026, and for one renamed, transferred or
+opted in since. For those, also set `owner_id` and `repository_id`, or the
+role refuses the workflow. To see which form a repository uses, and its IDs:
+
+```sh
+gh api repos/<owner>/<repo>/actions/oidc/customization/sub --jq .sub_claim_prefix
+```
+
+Run it from a **private** repository: the job log and summary show account
+and instance IDs, and anyone can read a public repository's logs. If your
 organization customizes the OIDC subject claim template, the subject
 differs; manage the role yourself and set `patch_now_role_arn` instead,
 keeping the same environment condition. When the role ARN's partition is

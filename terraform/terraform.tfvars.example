@@ -226,3 +226,6 @@ policy_registry_seed = {
 # Optional: import Wiz findings through a webhook endpoint. They arrive
 # with generator_id "wiz/<title>". See terraform/modules/wiz-finding-bridge.
 # enable_wiz_finding_bridge = true
+# wiz_finding_bridge = { # paths into your tenant's webhook payload; read one real delivery first
+#   resource_id_field_path = "resource.arn"
+# }

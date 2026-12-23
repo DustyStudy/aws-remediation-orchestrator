@@ -6,9 +6,9 @@ the orchestrator's state machine through the same EventBridge rule as
 every other finding. An SNS notification with the raw payload goes out
 too.
 
-The root module deploys this when `enable_wiz_finding_bridge = true`. It
-can also be used on its own (`source = "./modules/wiz-finding-bridge"`)
-if you want to set the field-path variables below.
+The root module deploys this when `enable_wiz_finding_bridge = true` and
+passes on the settings in `wiz_finding_bridge`. It can also be used on its
+own (`source = "./modules/wiz-finding-bridge"`).
 
 **Before you choose this module:** if your Wiz tenant can send issues to
 Security Hub natively, use that instead. It gives you the same entry
@@ -74,9 +74,15 @@ module "remediation_orchestrator" {
   source = "github.com/DustyStudy/aws-remediation-orchestrator//terraform"
 
   enable_wiz_finding_bridge = true
+  wiz_finding_bridge = {
+    resource_id_field_path = "resource.arn" # example; use your payload's path
+  }
   # ...
 }
 ```
+
+`wiz_finding_bridge` takes `minimum_severity`, `ec2_target_account_ids` and
+every `*_field_path` variable below. A key left out keeps the default.
 
 Then retrieve the generated secret and build the full webhook URL:
 
@@ -185,6 +191,7 @@ still gets a `200`, so Wiz doesn't retry into the same failure.
 | `ec2_target_account_ids` | 12-digit accounts whose instances may be named as `AwsEc2Instance` | `[]` (always `Other`) |
 | `resource_region_field_path` / `resource_account_field_path` | Dot-notation paths to a bare instance id's region and account | `null` |
 | `throttle_burst_limit` / `throttle_rate_limit` | API Gateway throttle settings | `10` / `5` |
+| `reserved_concurrent_executions` | Reserved concurrency for the function; `null` reserves none. The root module passes `null` when `enable_lambda_reserved_concurrency = false` | `5` |
 | `code_signing_config_arn` | ARN of an existing `aws_lambda_code_signing_config` to enforce | `null` |
 
 ## Notes

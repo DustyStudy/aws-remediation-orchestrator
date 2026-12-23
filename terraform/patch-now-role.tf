@@ -9,7 +9,19 @@
 locals {
   patch_now_role_enabled = var.patch_now_github_repository != null
   github_oidc_host       = "token.actions.githubusercontent.com"
-  patch_now_role_arn     = var.patch_now_role_arn != null ? var.patch_now_role_arn : one(aws_iam_role.patch_now[*].arn)
+  # "@" can't appear in a GitHub name, so the two subject forms can't collide.
+  patch_now_repository = !local.patch_now_role_enabled ? null : join("/", [
+    for part in [
+      [var.patch_now_github_repository.owner, var.patch_now_github_repository.owner_id],
+      [var.patch_now_github_repository.name, var.patch_now_github_repository.repository_id],
+    ] : join("@", compact(part))
+  ])
+  # Built from the name, not read from the resource, so it is known at plan time:
+  # modules/playbook-roles decides on it whether to create the member role.
+  patch_now_role_arn = (
+    var.patch_now_role_arn != null ? var.patch_now_role_arn :
+    local.patch_now_role_enabled ? "${local.arn_prefix}:iam::${local.account_id}:role/${local.name_prefix}-patch-now-role" : null
+  )
 }
 
 resource "aws_iam_role" "patch_now" {
@@ -29,7 +41,7 @@ resource "aws_iam_role" "patch_now" {
       Condition = {
         StringEquals = {
           "${local.github_oidc_host}:aud" = "sts.amazonaws.com"
-          "${local.github_oidc_host}:sub" = "repo:${var.patch_now_github_repository.owner}/${var.patch_now_github_repository.name}:environment:patch-now"
+          "${local.github_oidc_host}:sub" = "repo:${local.patch_now_repository}:environment:patch-now"
         }
       }
     }]

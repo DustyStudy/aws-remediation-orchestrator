@@ -2,13 +2,20 @@
 
 > Runs 1 to 3 predate the IAM-authenticated POST approval flow and batch Map
 > processing; the email clicks they describe refer to that older version.
-> Runs 4 to 10 cover the current flow. Use [OPERATIONS.md](OPERATIONS.md) for
+> Runs 4 to 12 cover the current flow. Use [OPERATIONS.md](OPERATIONS.md) for
 > submissions and upgrades.
 
-Ten live runs against real AWS accounts, each checked against AWS's own
+Twelve live runs against real AWS accounts, each checked against AWS's own
 records (Step Functions history, DynamoDB, SSM Automation, CloudTrail)
 rather than only the tool's output. Account IDs are masked.
 
+- [Run 12 (2026-12-23)](#run-12-2026-12-23-the-wiz-bridge-and-patch-now):
+  Wiz issues reached playbooks in the hub and, once approved, a member
+  account. The patch-now workflow signed in from GitHub and installed real
+  Windows updates. **Found four defects**, all fixed.
+- [Run 11 (2026-12-23)](#run-11-2026-12-23-aws-govcloud): AWS GovCloud. The
+  run 10 code, one hub and one member. Every earlier claim that was repeated
+  held, and the evidence export matched the ledger.
 - [Run 10 (2026-12-23)](#run-10-2026-12-23-the-scoped-approver-the-post-run-9-fixes-event-size-and-cost):
   what the earlier runs left open, on `main` after 2.2.0. An approver role
   holding one permission, the fixes made after run 9, one finding per
@@ -51,6 +58,121 @@ rather than only the tool's output. Account IDs are masked.
 - [Run 1 (2026-09-22)](#run-1-2026-09-22-single-account-pipeline-and-approval):
   one account. The finding pipeline, the policy fallback and the
   approval gate with a real email click.
+
+## Run 12 (2026-12-23): the Wiz bridge and patch now
+
+`examples/org-mode` with a hub and two member accounts in `us-east-1`, with
+the Wiz bridge and the patch-now role turned on (168 resources). Four Windows
+Server 2022 instances from a September image were the targets.
+[`live_test_intake.py`](../examples/org-mode/live_test_intake.py) sent the
+webhook deliveries, and the `patch-now.yml` workflow ran on GitHub. Everything
+was destroyed afterwards. All evidence is in
+[`proof/run-12.json`](proof/run-12.json).
+
+### What was tested
+
+| | |
+|---|---|
+| **Code** | Run 10's, plus the four fixes under "What running it for real found" |
+| **Wiz payloads** | Made up, in the shape the bridge's field paths were set to |
+| **Workflow** | Run from a private copy of the workflow and its script, because its log shows account and instance IDs. The `patch-now` environment had no reviewer |
+| **Instances** | One in the hub for the patch baseline; in member-a one for a named KB, one tagged `do-not-remediate`, and one not managed by SSM |
+
+### Claims and evidence
+
+| # | Claim | Result | Evidence |
+|---|---|---|---|
+| 1 | A wrong webhook token is refused | **Proven** | HTTP 401, no finding in Security Hub |
+| 2 | An issue below the minimum severity is dropped | **Proven** | HTTP 200, no finding |
+| 3 | A Wiz issue on a bucket reaches the S3 playbook | **Proven** | `executed`; Block Public Access on |
+| 4 | The same issue sent twice is one finding and one run | **Proven** | One Security Hub finding, one ledger item |
+| 5 | A CVE on a listed member's instance is patched there, and only after approval | **Proven** | The policy said `auto`; the ledger shows `approval_required`, `mode_forced_by` `rerouted_finding`. Once approved, `PatchWindowsInstance` ended `Success` in member-a |
+| 6 | An instance in an account that is not listed is not acted on | **Proven** | Resource type `Other`, default policy, `dry_run` |
+| 7 | A replaced token stops the old URL | **Proven** | Six minutes after the change: old token 401, new token 200 |
+| 8 | The workflow signs in through OIDC as the shipped role | **Proven** | The role trusts only the repository's `patch-now` environment, by the subject with both numeric IDs |
+| 9 | A dry run lists targets, skips tagged nodes and reports unmanaged ones | **Proven** | One node each in the hub and member-a, one skipped, one reported |
+| 10 | A tripped circuit breaker stops a patch run | **Proven** | The workflow failed with "nothing started" |
+| 11 | Named KBs are installed | **Proven** | KB5139776 went from `Missing` to `Installed` in under three minutes |
+| 12 | Rerunning a workflow run starts nothing twice | **Proven** | The same Automation execution ID, one ledger item |
+| 13 | With no KB the patch baseline is installed | **Proven** | KB5139776 and KB5143584 went from `Missing` to `Installed` in 24 minutes |
+
+### What running it for real found
+
+Four defects, all fixed before or during the run and covered by Terraform tests:
+
+- **The Wiz bridge could not be configured from the root module.** Its field
+  paths had no variable, so every finding named a placeholder resource.
+- **The bridge ignored `enable_lambda_reserved_concurrency = false`.**
+- **The patch-now role refused repositories created after July 15, 2026**,
+  whose OIDC subject carries the owner and repository IDs.
+- **The patch-now role and the members could not be created in one apply.**
+
+Also seen:
+
+- **A long patch run outlives the ledger's polling.** The approved patch took
+  18 minutes, and its ledger item still says `InProgress (still running at
+  poll deadline)`. Read the Automation execution for the result.
+- **Deploying again within seven days of a destroy fails** on the approval
+  signing secret, whose name stays reserved during its recovery window. The
+  old secret had to be deleted without recovery first. Restoring it does not
+  work, because its key is pending deletion.
+
+### What this run does not prove
+
+- **The payload a real Wiz tenant sends.**
+- **The environment's reviewer, prevent-self-review and branch settings**,
+  which are GitHub's to enforce.
+- **Waves and the error limit** (`max_concurrency`, `max_errors`) on more than
+  one node, and `NoReboot`.
+- **GovCloud** for either feature.
+
+### What it left behind
+
+The approval signing secret and the Wiz webhook secret are in their Secrets
+Manager recovery windows, and the three customer managed keys are pending
+deletion. A read of the three accounts found nothing else with the run's
+names.
+
+## Run 11 (2026-12-23): AWS GovCloud
+
+The run 10 code in the `aws-us-gov` partition, `us-gov-west-1`, with one hub
+and one member account (136 resources). The run repeats the checks of runs 9
+and 10 and the playbook checks of run 3. Everything was destroyed afterwards.
+All evidence is in [`proof/run-11.json`](proof/run-11.json).
+
+### What was tested
+
+| | |
+|---|---|
+| **Configuration** | `examples/org-mode` with the second member removed and `use_fips_endpoint = true` on both providers. The test scripts used FIPS endpoints too |
+| **Turned on for the run** | Security Hub in both accounts, with the hub as administrator by invitation, and GuardDuty in the member. All were off before and are off again |
+| **Scripts** | `live_test.py`, `live_test_gaps.py` and `live_test_playbooks.py`, with the same faults and direct starts as run 10 |
+
+### Claims and evidence
+
+| # | Claim | Result | Evidence |
+|---|---|---|---|
+| 1 | The deployment works in GovCloud | **Proven** | The plan held no commercial ARN or region; 136 resources applied and later destroyed |
+| 2 | All 13 claims of [run 10](#run-10-2026-12-23-the-scoped-approver-the-post-run-9-fixes-event-size-and-cost) hold | **Proven** | The same checks with the same results, on claim 13 for the roles used here |
+| 3 | The S3 and security group playbooks fix real resources | **Proven** | Block Public Access turned on in both accounts. World-open 22 and 5432 were removed; 443 and the internal 22 rule stayed |
+| 4 | The denylist tag blocks, and a real GuardDuty sample reaches the default policy | **Proven** | `blocked`, bucket unchanged; `dry_run` |
+| 5 | The key, stale-key and isolation playbooks work | **Proven** | The compromised and the stale key are `Inactive`, and the exempt user's key is still `Active`. The instance was snapshotted and moved to a group with no rules |
+| 6 | Deny and timeout are recorded and run nothing | **Proven** | Both `denied`: one by the caller's IAM identity, one by `system (approval timed out)` |
+| 7 | The evidence export covers the ended period | **Proven** | 49 findings in four documents for 15:00 to 16:00 UTC, equal to the 49 ledger rows |
+
+### What this run does not prove
+
+- **FIPS endpoints inside the Lambda functions.** The deployment does not set
+  them (X2 in the [release checklist](../RELEASE_CHECKLIST.md)); only
+  Terraform and the test scripts used them.
+- **More than one member account, `us-gov-east-1`, the Wiz bridge and patch
+  now** in GovCloud.
+- **GovCloud prices.** Cost Explorer was not available there.
+
+### What it left behind
+
+The approval signing secret and two customer managed keys, all scheduled for
+deletion. A read of both accounts found nothing else with the run's names.
 
 ## Run 10 (2026-12-23): the scoped approver, the post-run-9 fixes, event size and cost
 
@@ -138,8 +260,7 @@ No defect in the released code: every claim held.
 
 ### What this run does not prove
 
-- **The Wiz bridge, and patch now** (unreleased). Unit tests
-  cover them.
+- **The Wiz bridge, and patch now** (unreleased). Run 12 covers them.
 - **Cross-region aggregation and a real account outside the deployment** as
   the source of claim 11 in this version. Run 2 showed the latter with a
   delivered finding.
@@ -147,7 +268,7 @@ No defect in the released code: every claim held.
   IAM role.
 - **Cost not itemized above:** KMS and DynamoDB requests, S3, logs, X-Ray and
   notifications. This run's own bill had not settled.
-- **GovCloud, and regions other than `us-east-1`.**
+- **GovCloud** (run 11 covers it), **and other commercial regions.**
 
 ### What it left behind
 

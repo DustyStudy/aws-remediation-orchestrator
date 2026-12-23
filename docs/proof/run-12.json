@@ -1,0 +1,590 @@
+{
+  "run": "run-12",
+  "date": "2026-12-23",
+  "revision": "2754835 plus the fixes listed in PROOF.md",
+  "branch": "test/live-run-12",
+  "deployed_resources": 168,
+  "region": "us-east-1",
+  "partition": "aws",
+  "teardown": "Saved destroy plan: 168 destroyed, state empty. Read back in the three accounts: only the approval signing and Wiz webhook secrets, in their recovery windows, and the three customer managed keys pending deletion",
+  "workflow": {
+    "repository": "a private copy of patch-now.yml and its script",
+    "runs": [
+      {
+        "run": "51399905257",
+        "inputs": "dry run, every node",
+        "result": "success",
+        "targets": {
+          "hub": 1,
+          "member-a": 1,
+          "member-b": 0
+        },
+        "skipped_tagged": 1,
+        "not_managed_by_ssm": 1
+      },
+      {
+        "run": "51400187561",
+        "inputs": "KB, circuit breaker tripped",
+        "result": "failure",
+        "message": "Circuit breaker /remediation-orchestrator/paused is tripped. Reset it before patching; nothing started."
+      },
+      {
+        "run": "51400407951",
+        "attempt": 1,
+        "inputs": "KB5139776, live-test=kb",
+        "result": "success",
+        "execution": "f537bacd-30d8-53ea-9495-15e81ee1190e"
+      },
+      {
+        "run": "51400407951",
+        "attempt": 2,
+        "inputs": "the same run again",
+        "result": "success",
+        "execution": "f537bacd-30d8-53ea-9495-15e81ee1190e"
+      },
+      {
+        "run": "51400676878",
+        "inputs": "no KB, live-test=baseline",
+        "result": "success",
+        "execution": "2921ff8f-e181-5b2a-878d-d8b2079d4f53"
+      }
+    ]
+  },
+  "run_id": "20261223T155640",
+  "accounts": {
+    "hub": "<hub>",
+    "member-a": "<member-a>"
+  },
+  "nodes": {
+    "baseline": {
+      "id": "i-007014348ebae9cfd",
+      "account": "hub",
+      "image": "Windows_Server-2022-English-Core-Base-2026.09.17"
+    },
+    "kb": {
+      "id": "i-0ff4333caf63bc165",
+      "account": "member-a",
+      "image": "Windows_Server-2022-English-Core-Base-2026.09.17"
+    },
+    "denylisted": {
+      "id": "i-046c4e153e59c0f27",
+      "account": "member-a",
+      "image": "Windows_Server-2022-English-Core-Base-2026.09.17"
+    },
+    "unmanaged": {
+      "id": "i-05252e1574faa49ae",
+      "account": "member-a",
+      "image": "Windows_Server-2022-English-Core-Base-2026.09.17"
+    }
+  },
+  "kb": "KB5139776",
+  "deliveries": [
+    {
+      "step": "wrong token",
+      "http_status": 401,
+      "response": "{\"message\": \"unauthorized\"}"
+    },
+    {
+      "step": "below the minimum severity",
+      "http_status": 200,
+      "response": "{\"message\": \"received, below MIN_SEVERITY threshold\"}"
+    },
+    {
+      "step": "bucket named by ARN",
+      "http_status": 200,
+      "response": "{\"message\": \"received\"}"
+    },
+    {
+      "step": "the same issue again",
+      "http_status": 200,
+      "response": "{\"message\": \"received\"}"
+    },
+    {
+      "step": "CVE on a member instance, bare id",
+      "http_status": 200,
+      "response": "{\"message\": \"received\"}"
+    },
+    {
+      "step": "CVE on an instance in an account that is not listed",
+      "http_status": 200,
+      "response": "{\"message\": \"received\"}"
+    },
+    {
+      "step": "the old token after rotation",
+      "http_status": 401,
+      "response": "{\"message\": \"unauthorized\"}"
+    },
+    {
+      "step": "the new token after rotation",
+      "http_status": 200,
+      "response": "{\"message\": \"received, below MIN_SEVERITY threshold\"}"
+    }
+  ],
+  "approval": {
+    "http_status": 200,
+    "response": "Decision delivered: approve."
+  },
+  "wiz_findings": {
+    "wrong-token": {
+      "security_hub_findings": [],
+      "ledger": []
+    },
+    "low": {
+      "security_hub_findings": [],
+      "ledger": []
+    },
+    "bucket": {
+      "security_hub_findings": [
+        {
+          "GeneratorId": "wiz/Live test bucket",
+          "AwsAccountId": "<hub>",
+          "Severity": {
+            "Label": "HIGH",
+            "Normalized": 70
+          },
+          "Resources": [
+            {
+              "Type": "Other",
+              "Id": "arn:aws:s3:::orch-live-test-<hub>-wiz",
+              "Partition": "aws",
+              "Provider": "AWS",
+              "Owner": {
+                "Account": {
+                  "Id": "<hub>"
+                }
+              }
+            }
+          ],
+          "Vulnerabilities": null
+        }
+      ],
+      "ledger": [
+        {
+          "decided_by": "system",
+          "execution_status": "Success",
+          "generator_id": "wiz/Live test bucket",
+          "mode": "auto",
+          "finding_id": "wiz/live-test-20261223T155640-bucket",
+          "resource_type": "Other",
+          "account_id": "<hub>",
+          "action_document": "remediation-orchestrator-S3PublicAccessRemediation",
+          "policy_id": "live-test-wiz-bucket",
+          "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:c5f2d758-ddc6-2e37-97bf-b0c0ec3fbc72_fef674ec-eeb8-768f-a729-895f4cd61d4e",
+          "resource_arn": "arn:aws:s3:::orch-live-test-<hub>-wiz",
+          "severity_label": "HIGH",
+          "execution_id": "6f04e40f-41f3-5be0-b2a5-396924760d33",
+          "guardrail_allowed": true,
+          "guardrail_reason": null,
+          "region": "us-east-1",
+          "outcome": "executed",
+          "nist_controls": [],
+          "title": "Live test bucket",
+          "execution_ts": "2026-12-23T17:49:20.433Z"
+        }
+      ],
+      "automation": {
+        "ran_in": "hub",
+        "status": "Success",
+        "document": "remediation-orchestrator-S3PublicAccessRemediation",
+        "parameters": {
+          "AccountId": [
+            "<hub>"
+          ],
+          "FindingId": [
+            "wiz/live-test-20261223T155640-bucket"
+          ],
+          "ResourceArn": [
+            "arn:aws:s3:::orch-live-test-<hub>-wiz"
+          ]
+        },
+        "targets": [],
+        "max_concurrency": null,
+        "failure": null,
+        "steps": {
+          "ExtractBucketName": "Success",
+          "PutPublicAccessBlock": "Success",
+          "NotifyStep": "Success"
+        }
+      }
+    },
+    "cve": {
+      "security_hub_findings": [
+        {
+          "GeneratorId": "wiz/Live test CVE (wiz-cve)",
+          "AwsAccountId": "<hub>",
+          "Severity": {
+            "Label": "HIGH",
+            "Normalized": 70
+          },
+          "Resources": [
+            {
+              "Type": "AwsEc2Instance",
+              "Id": "arn:aws:ec2:us-east-1:<member-a>:instance/i-0ff4333caf63bc165",
+              "Partition": "aws",
+              "Region": "us-east-1",
+              "Provider": "AWS",
+              "Owner": {
+                "Account": {
+                  "Id": "<hub>"
+                }
+              }
+            }
+          ],
+          "Vulnerabilities": [
+            {
+              "Id": "CVE-2026-105519"
+            }
+          ]
+        }
+      ],
+      "ledger": [
+        {
+          "decided_by": "arn:aws:sts::<hub>:assumed-role/OrganizationAccountAccessRole/botocore-session-1798049740",
+          "execution_status": "InProgress (still running at poll deadline)",
+          "generator_id": "wiz/Live test CVE (wiz-cve)",
+          "mode": "approval_required",
+          "finding_id": "wiz/live-test-20261223T155640-cve",
+          "resource_type": "AwsEc2Instance",
+          "action_document": "remediation-orchestrator-PatchWindowsInstance",
+          "account_id": "<member-a>",
+          "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:905d94ee-5c5d-02c5-8b81-936f03fe235f_a3953bde-5dae-a416-8436-e648d43f2a68",
+          "policy_id": "live-test-wiz-cve",
+          "resource_arn": "arn:aws:ec2:us-east-1:<member-a>:instance/i-0ff4333caf63bc165",
+          "severity_label": "HIGH",
+          "execution_id": "e75d384c-6a2b-5390-986e-20f297076eab",
+          "guardrail_allowed": true,
+          "guardrail_reason": null,
+          "mode_forced_by": "rerouted_finding",
+          "rerouted_from_account_id": "<hub>",
+          "region": "us-east-1",
+          "outcome": "executed",
+          "nist_controls": [],
+          "title": "Live test CVE (wiz-cve)",
+          "execution_ts": "2026-12-23T18:17:26.935Z"
+        }
+      ],
+      "automation": {
+        "ran_in": "member-a",
+        "status": "Success",
+        "document": "arn:aws:ssm:us-east-1:<hub>:document/remediation-orchestrator-PatchWindowsInstance",
+        "parameters": {
+          "AutomationAssumeRole": [
+            "arn:aws:iam::<member-a>:role/remediation-orchestrator-patch-automation-role"
+          ],
+          "FindingId": [
+            "wiz/live-test-20261223T155640-cve"
+          ],
+          "InstanceId": [
+            "i-0ff4333caf63bc165"
+          ]
+        },
+        "targets": [],
+        "max_concurrency": null,
+        "failure": null,
+        "steps": {
+          "AssertSsmOnline": "Success",
+          "AssertWindows": "Success",
+          "ChooseInstallPath": "Success",
+          "RunPatchBaseline": "Success",
+          "NotifyStep": "Success",
+          "InstallKbs": "Pending",
+          "InstallKbsNoReboot": "Pending"
+        }
+      }
+    },
+    "cve-unlisted": {
+      "security_hub_findings": [
+        {
+          "GeneratorId": "wiz/Live test CVE",
+          "AwsAccountId": "<hub>",
+          "Severity": {
+            "Label": "HIGH",
+            "Normalized": 70
+          },
+          "Resources": [
+            {
+              "Type": "Other",
+              "Id": "i-0ff4333caf63bc165",
+              "Partition": "aws",
+              "Provider": "AWS",
+              "Owner": {
+                "Account": {
+                  "Id": "<hub>"
+                }
+              }
+            }
+          ],
+          "Vulnerabilities": [
+            {
+              "Id": "CVE-2026-105519"
+            }
+          ]
+        }
+      ],
+      "ledger": [
+        {
+          "decided_by": "system",
+          "execution_status": "",
+          "generator_id": "wiz/Live test CVE",
+          "mode": "dry_run",
+          "finding_id": "wiz/live-test-20261223T155640-cve-unlisted",
+          "resource_type": "Other",
+          "action_document": "",
+          "account_id": "<hub>",
+          "policy_id": "default",
+          "workflow_execution_arn": "arn:aws:states:us-east-1:<hub>:execution:remediation-orchestrator:741113bb-6894-3276-eccc-6498a75df4b2_1792226f-6b9c-034d-56c7-1371d0a303ee",
+          "resource_arn": "i-0ff4333caf63bc165",
+          "severity_label": "HIGH",
+          "execution_id": "",
+          "guardrail_allowed": true,
+          "guardrail_reason": null,
+          "region": "us-east-1",
+          "outcome": "dry_run",
+          "nist_controls": [],
+          "title": "Live test CVE",
+          "execution_ts": "2026-12-23T17:49:14.254Z"
+        }
+      ]
+    }
+  },
+  "patch_now": [
+    {
+      "ledger": {
+        "decided_by": "DustyStudy via arn:aws:sts::<hub>:assumed-role/remediation-orchestrator-patch-now-role/patch-now-51400676878",
+        "execution_status": "InProgress",
+        "generator_id": "patch_now",
+        "mode": "patch_now",
+        "finding_id": "patch_now:51400676878:2921ff8f-e181-5b2a-878d-d8b2079d4f53",
+        "resource_type": "AwsEc2Instance",
+        "account_id": "<hub>",
+        "action_document": "remediation-orchestrator-PatchWindowsInstance",
+        "policy_id": "patch_now",
+        "resource_arn": "",
+        "severity_label": "INFORMATIONAL",
+        "execution_id": "2921ff8f-e181-5b2a-878d-d8b2079d4f53",
+        "guardrail_allowed": true,
+        "guardrail_reason": null,
+        "region": "us-east-1",
+        "outcome": "executed",
+        "nist_controls": [
+          "SI-2"
+        ],
+        "title": "Patch now: 1 Windows node(s), patch baseline",
+        "execution_ts": "2026-12-23T17:58:29.461757+00:00"
+      },
+      "automation": {
+        "status": "Success",
+        "document": "remediation-orchestrator-PatchWindowsInstance",
+        "parameters": {
+          "AutomationAssumeRole": [
+            "arn:aws:iam::<hub>:role/remediation-orchestrator-patch-automation-role"
+          ],
+          "FindingId": [
+            "patch_now:51400676878"
+          ],
+          "RebootOption": [
+            "RebootIfNeeded"
+          ]
+        },
+        "targets": [
+          {
+            "Key": "ParameterValues",
+            "Values": [
+              "i-007014348ebae9cfd"
+            ]
+          }
+        ],
+        "max_concurrency": "10%",
+        "failure": null,
+        "steps": {
+          "i-007014348ebae9cfd": "Success"
+        }
+      },
+      "nodes": [
+        {
+          "status": "Success",
+          "document": "remediation-orchestrator-PatchWindowsInstance",
+          "parameters": {
+            "AutomationAssumeRole": [
+              "arn:aws:iam::<hub>:role/remediation-orchestrator-patch-automation-role"
+            ],
+            "FindingId": [
+              "patch_now:51400676878"
+            ],
+            "InstanceId": [
+              "i-007014348ebae9cfd"
+            ],
+            "RebootOption": [
+              "RebootIfNeeded"
+            ]
+          },
+          "targets": [],
+          "max_concurrency": null,
+          "failure": null,
+          "steps": {
+            "AssertSsmOnline": "Success",
+            "AssertWindows": "Success",
+            "ChooseInstallPath": "Success",
+            "RunPatchBaseline": "Success",
+            "NotifyStep": "Success",
+            "InstallKbs": "Pending",
+            "InstallKbsNoReboot": "Pending"
+          }
+        }
+      ]
+    },
+    {
+      "ledger": {
+        "decided_by": "DustyStudy via arn:aws:sts::<hub>:assumed-role/remediation-orchestrator-patch-now-role/patch-now-51400407951",
+        "execution_status": "InProgress",
+        "generator_id": "patch_now",
+        "mode": "patch_now",
+        "finding_id": "patch_now:51400407951:f537bacd-30d8-53ea-9495-15e81ee1190e",
+        "resource_type": "AwsEc2Instance",
+        "action_document": "arn:aws:ssm:us-east-1:<hub>:document/remediation-orchestrator-PatchWindowsInstance",
+        "account_id": "<member-a>",
+        "policy_id": "patch_now",
+        "resource_arn": "",
+        "severity_label": "INFORMATIONAL",
+        "execution_id": "f537bacd-30d8-53ea-9495-15e81ee1190e",
+        "guardrail_allowed": true,
+        "guardrail_reason": null,
+        "region": "us-east-1",
+        "outcome": "executed",
+        "nist_controls": [
+          "SI-2"
+        ],
+        "title": "Patch now: 1 Windows node(s), KB5139776",
+        "execution_ts": "2026-12-23T17:57:12.177289+00:00"
+      },
+      "automation": {
+        "status": "Success",
+        "document": "arn:aws:ssm:us-east-1:<hub>:document/remediation-orchestrator-PatchWindowsInstance",
+        "parameters": {
+          "AutomationAssumeRole": [
+            "arn:aws:iam::<member-a>:role/remediation-orchestrator-patch-automation-role"
+          ],
+          "FindingId": [
+            "patch_now:51400407951"
+          ],
+          "KbIds": [
+            "KB5139776"
+          ],
+          "RebootOption": [
+            "RebootIfNeeded"
+          ]
+        },
+        "targets": [
+          {
+            "Key": "ParameterValues",
+            "Values": [
+              "i-0ff4333caf63bc165"
+            ]
+          }
+        ],
+        "max_concurrency": "10%",
+        "failure": null,
+        "steps": {
+          "i-0ff4333caf63bc165": "Success"
+        }
+      },
+      "nodes": [
+        {
+          "status": "Success",
+          "document": "arn:aws:ssm:us-east-1:<hub>:document/remediation-orchestrator-PatchWindowsInstance",
+          "parameters": {
+            "AutomationAssumeRole": [
+              "arn:aws:iam::<member-a>:role/remediation-orchestrator-patch-automation-role"
+            ],
+            "FindingId": [
+              "patch_now:51400407951"
+            ],
+            "InstanceId": [
+              "i-0ff4333caf63bc165"
+            ],
+            "KbIds": [
+              "KB5139776"
+            ],
+            "RebootOption": [
+              "RebootIfNeeded"
+            ]
+          },
+          "targets": [],
+          "max_concurrency": null,
+          "failure": null,
+          "steps": {
+            "AssertSsmOnline": "Success",
+            "AssertWindows": "Success",
+            "ChooseInstallPath": "Success",
+            "InstallKbs": "Success",
+            "NotifyStep": "Success",
+            "InstallKbsNoReboot": "Pending",
+            "RunPatchBaseline": "Pending"
+          }
+        }
+      ]
+    }
+  ],
+  "bucket_block_public_access": {
+    "BlockPublicAcls": true,
+    "IgnorePublicAcls": true,
+    "BlockPublicPolicy": true,
+    "RestrictPublicBuckets": true
+  },
+  "patches": {
+    "baseline": {
+      "KB5139776": {
+        "title": "2026-12 Cumulative Update for .NET Framework 3.5, 4.8 and 4.8.1 for Microsoft server operating system version 21H2 for x64 (KB5139776)",
+        "before": "Missing",
+        "after": "Installed"
+      },
+      "KB5143584": {
+        "title": "2026-12 Cumulative Update for Microsoft server operating system version 21H2 for x64-based Systems (KB5143584)",
+        "before": "Missing",
+        "after": "Installed"
+      },
+      "KB5137287": {
+        "title": "",
+        "before": null,
+        "after": "InstalledOther"
+      },
+      "KB5134643": {
+        "title": "",
+        "before": null,
+        "after": "InstalledOther"
+      },
+      "KB5126149": {
+        "title": "",
+        "before": "Installed",
+        "after": "NotApplicable"
+      }
+    },
+    "kb": {
+      "KB5139776": {
+        "title": "2026-12 Cumulative Update for .NET Framework 3.5, 4.8 and 4.8.1 for Microsoft server operating system version 21H2 for x64 (KB5139776)",
+        "before": "Missing",
+        "after": "Installed"
+      },
+      "KB5143584": {
+        "title": "2026-12 Cumulative Update for Microsoft server operating system version 21H2 for x64-based Systems (KB5143584)",
+        "before": "Missing",
+        "after": "Installed"
+      },
+      "KB5137287": {
+        "title": "",
+        "before": null,
+        "after": "InstalledOther"
+      },
+      "KB5134643": {
+        "title": "",
+        "before": null,
+        "after": "InstalledOther"
+      },
+      "KB5126149": {
+        "title": "",
+        "before": "Installed",
+        "after": "NotApplicable"
+      }
+    }
+  }
+}

@@ -173,6 +173,60 @@ run "execution_timeout_rejects_too_short_values" {
   expect_failures = [var.execution_timeout_seconds]
 }
 
+run "wiz_bridge_settings_reach_the_function" {
+  command = apply
+  variables {
+    enable_wiz_finding_bridge          = true
+    enable_lambda_reserved_concurrency = false
+    wiz_finding_bridge = {
+      minimum_severity            = "MEDIUM"
+      severity_field_path         = "issue.severity"
+      title_field_path            = "issue.name"
+      resource_field_path         = "issue.entity"
+      resource_id_field_path      = "issue.entity.arn"
+      id_field_path               = "issue.id"
+      vulnerability_id_field_path = "issue.cve"
+      ec2_target_account_ids      = ["123456789012", "333333333333"]
+      resource_region_field_path  = "issue.entity.region"
+      resource_account_field_path = "issue.entity.account"
+    }
+  }
+  assert {
+    condition = alltrue([for key, value in {
+      MIN_SEVERITY                = "MEDIUM"
+      SEVERITY_FIELD_PATH         = "issue.severity"
+      TITLE_FIELD_PATH            = "issue.name"
+      RESOURCE_FIELD_PATH         = "issue.entity"
+      RESOURCE_ID_FIELD_PATH      = "issue.entity.arn"
+      ID_FIELD_PATH               = "issue.id"
+      VULNERABILITY_ID_FIELD_PATH = "issue.cve"
+      EC2_TARGET_ACCOUNT_IDS      = "123456789012,333333333333"
+      RESOURCE_REGION_FIELD_PATH  = "issue.entity.region"
+      RESOURCE_ACCOUNT_FIELD_PATH = "issue.entity.account"
+    } : module.wiz_finding_bridge[0].function_settings.environment[key] == value])
+    error_message = "Every wiz_finding_bridge setting must reach the bridge function."
+  }
+  assert {
+    condition     = module.wiz_finding_bridge[0].function_settings.reserved_concurrent_executions == null
+    error_message = "enable_lambda_reserved_concurrency = false must reach the bridge function."
+  }
+}
+
+run "wiz_bridge_keeps_the_module_defaults" {
+  command = apply
+  variables {
+    enable_wiz_finding_bridge = true
+  }
+  assert {
+    condition     = module.wiz_finding_bridge[0].function_settings.environment["MIN_SEVERITY"] == "HIGH" && module.wiz_finding_bridge[0].function_settings.environment["TITLE_FIELD_PATH"] == "title" && module.wiz_finding_bridge[0].function_settings.environment["EC2_TARGET_ACCOUNT_IDS"] == "" && !contains(keys(module.wiz_finding_bridge[0].function_settings.environment), "VULNERABILITY_ID_FIELD_PATH")
+    error_message = "Settings left out must keep the module's defaults."
+  }
+  assert {
+    condition     = module.wiz_finding_bridge[0].function_settings.reserved_concurrent_executions == 5
+    error_message = "The bridge function reserves 5 by default."
+  }
+}
+
 run "patch_now_role_is_not_created_by_default" {
   command = plan
   assert {
@@ -195,9 +249,39 @@ run "patch_now_role_trusts_only_the_patch_now_environment" {
     error_message = "The patch-now role must trust only the repository's patch-now environment."
   }
   assert {
-    condition     = output.member_account_config.hub.patch_now_role_arn == aws_iam_role.patch_now[0].arn
+    condition     = output.member_account_config.hub.patch_now_role_arn == "arn:aws:iam::123456789012:role/${aws_iam_role.patch_now[0].name}"
     error_message = "Members must trust the created patch-now role."
   }
+}
+
+run "patch_now_role_arn_is_known_at_plan_time" {
+  command = plan
+  variables {
+    patch_now_github_repository = { owner = "example-org", name = "aws-remediation-orchestrator" }
+  }
+  assert {
+    condition     = output.patch_now_role_arn == "arn:aws:iam::123456789012:role/remediation-orchestrator-patch-now-role"
+    error_message = "Members in the same apply need the role ARN at plan time."
+  }
+}
+
+run "patch_now_role_trusts_the_immutable_subject" {
+  command = apply
+  variables {
+    patch_now_github_repository = { owner = "example-org", name = "aws-remediation-orchestrator", owner_id = "123456", repository_id = "456789" }
+  }
+  assert {
+    condition     = jsondecode(aws_iam_role.patch_now[0].assume_role_policy).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:sub"] == "repo:example-org@123456/aws-remediation-orchestrator@456789:environment:patch-now"
+    error_message = "With both IDs the role must trust only the immutable subject."
+  }
+}
+
+run "patch_now_repository_ids_go_together" {
+  command = plan
+  variables {
+    patch_now_github_repository = { owner = "example-org", name = "repo", owner_id = "123456" }
+  }
+  expect_failures = [var.patch_now_github_repository]
 }
 
 run "patch_now_repository_must_be_owner_slash_name" {

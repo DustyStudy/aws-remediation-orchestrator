@@ -181,15 +181,24 @@ variable "patch_now_role_arn" {
 
 variable "patch_now_github_repository" {
   type = object({
-    owner = string
-    name  = string
+    owner         = string
+    name          = string
+    owner_id      = optional(string)
+    repository_id = optional(string)
   })
-  description = "GitHub repository (owner and name, exact case: the OIDC subject match is case-sensitive) whose .github/workflows/patch-now.yml may assume <prefix>-patch-now-role, only from a job in its patch-now environment. Needs the account's token.actions.githubusercontent.com OIDC provider. Null: no role is created."
+  description = "GitHub repository (owner and name, exact case: the OIDC subject match is case-sensitive) whose .github/workflows/patch-now.yml may assume <prefix>-patch-now-role, only from a job in its patch-now environment. Needs the account's token.actions.githubusercontent.com OIDC provider. Set owner_id and repository_id when GitHub puts them in the repository's OIDC subject, as it does for every repository created after July 15, 2026 (docs/OPERATIONS.md \"Patch now\"). Null: no role is created."
   default     = null
 
   validation {
     condition     = var.patch_now_github_repository == null || can(regex("^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$", "${var.patch_now_github_repository.owner}/${var.patch_now_github_repository.name}"))
     error_message = "patch_now_github_repository must be a GitHub owner and repository name."
+  }
+
+  validation {
+    condition = var.patch_now_github_repository == null || (
+      try(var.patch_now_github_repository.owner_id, null) == null && try(var.patch_now_github_repository.repository_id, null) == null
+    ) || can(regex("^[0-9]+/[0-9]+$", "${var.patch_now_github_repository.owner_id}/${var.patch_now_github_repository.repository_id}"))
+    error_message = "Set both owner_id and repository_id, as numeric GitHub IDs, or neither."
   }
 }
 
@@ -215,6 +224,29 @@ variable "enable_wiz_finding_bridge" {
   type        = bool
   description = "Deploy modules/wiz-finding-bridge, a webhook endpoint that imports Wiz findings into Security Hub so they enter this pipeline. See modules/wiz-finding-bridge/README.md."
   default     = false
+}
+
+variable "wiz_finding_bridge" {
+  type = object({
+    minimum_severity            = optional(string)
+    severity_field_path         = optional(string)
+    title_field_path            = optional(string)
+    resource_field_path         = optional(string)
+    resource_id_field_path      = optional(string)
+    id_field_path               = optional(string)
+    vulnerability_id_field_path = optional(string)
+    ec2_target_account_ids      = optional(list(string))
+    resource_region_field_path  = optional(string)
+    resource_account_field_path = optional(string)
+  })
+  nullable    = false
+  description = <<-EOT
+    Settings for modules/wiz-finding-bridge when enable_wiz_finding_bridge is
+    true; a key left out keeps the module's default. Without
+    resource_id_field_path every finding gets a placeholder resource, so no
+    playbook can act on it. See modules/wiz-finding-bridge/README.md.
+  EOT
+  default     = {}
 }
 
 variable "evidence_bucket_force_destroy" {

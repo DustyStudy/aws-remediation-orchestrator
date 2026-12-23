@@ -1,0 +1,2139 @@
+{
+  "run": "run-11",
+  "date": "2026-12-23",
+  "revision": "16de4f2",
+  "branch": "the run 10 branch, with one member account in the example and FIPS endpoints on",
+  "deployed_resources": 136,
+  "region": "us-gov-west-1",
+  "partition": "aws-us-gov",
+  "teardown": "Saved destroy plan: 136 destroyed, state empty. Security Hub and GuardDuty, off before the run, are off again. Read back in both accounts: only the approval signing secret and two customer managed keys are left, all scheduled for deletion.",
+  "core": {
+    "run_id": "20261223T151859",
+    "accounts": {
+      "hub": "<hub>",
+      "member-a": "<member-a>",
+      "member-b": "<member-a>"
+    },
+    "findings": {
+      "s3-hub": {
+        "finding_account": "hub",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "Success",
+            "generator_id": "security-control/S3.8",
+            "mode": "auto",
+            "finding_id": "live-test/20261223T151859/s3-hub",
+            "resource_type": "AwsS3Bucket",
+            "account_id": "<hub>",
+            "action_document": "remediation-orchestrator-S3PublicAccessRemediation",
+            "policy_id": "s3-public-access",
+            "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:c07e611b-77c0-10ac-6292-03e71392a9c5_b0093130-3400-fdb7-7b92-424b20c4e40e",
+            "resource_arn": "arn:aws-us-gov:s3:::orch-live-test-<hub>-hub",
+            "severity_label": "HIGH",
+            "execution_id": "40e049e6-70ac-59cc-91f0-9526ef0df576",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-gov-west-1",
+            "outcome": "executed",
+            "nist_controls": [
+              "AC-3",
+              "SC-7"
+            ],
+            "title": "S3 general purpose buckets should block public access",
+            "execution_ts": "2026-12-23T15:19:38.593Z"
+          }
+        ],
+        "automation": {
+          "ran_in": "hub",
+          "document": "remediation-orchestrator-S3PublicAccessRemediation",
+          "status": "Success",
+          "executed_by": "arn:aws-us-gov:sts::<hub>:assumed-role/remediation-orchestrator-execute-remediation-role/remediation-orchestrator-execute-remediation",
+          "steps": {
+            "ExtractBucketName": "Success",
+            "PutPublicAccessBlock": "Success",
+            "NotifyStep": "Success"
+          }
+        }
+      },
+      "s3-member": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "Success",
+            "generator_id": "security-control/S3.8",
+            "mode": "auto",
+            "finding_id": "live-test/20261223T151859/s3-member",
+            "resource_type": "AwsS3Bucket",
+            "account_id": "<member-a>",
+            "action_document": "remediation-orchestrator-S3PublicAccessRemediation",
+            "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:d381371b-1d88-892d-fa59-317329da026d_e9b9fddd-95a2-5048-ceae-816b6f82201b",
+            "policy_id": "s3-public-access",
+            "resource_arn": "arn:aws-us-gov:s3:::orch-live-test-<member-a>-member",
+            "severity_label": "HIGH",
+            "execution_id": "baf62c86-d8e8-58a2-841c-7b8e4c33d3a6",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-gov-west-1",
+            "outcome": "executed",
+            "nist_controls": [
+              "AC-3",
+              "SC-7"
+            ],
+            "title": "S3 general purpose buckets should block public access",
+            "execution_ts": "2026-12-23T15:19:36.454Z"
+          }
+        ],
+        "automation": {
+          "ran_in": "member-a",
+          "document": "arn:aws-us-gov:ssm:us-gov-west-1:<hub>:document/remediation-orchestrator-S3PublicAccessRemediation",
+          "status": "Success",
+          "executed_by": "arn:aws-us-gov:sts::<member-a>:assumed-role/remediation-orchestrator-member-execution-role/remediation-orchestrator",
+          "steps": {
+            "ExtractBucketName": "Success",
+            "PutPublicAccessBlock": "Success",
+            "NotifyStep": "Success"
+          }
+        }
+      },
+      "s3-denylisted": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "",
+            "generator_id": "security-control/S3.8",
+            "mode": "auto",
+            "finding_id": "live-test/20261223T151859/s3-denylisted",
+            "resource_type": "AwsS3Bucket",
+            "account_id": "<member-a>",
+            "action_document": "remediation-orchestrator-S3PublicAccessRemediation",
+            "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:adb6370e-1996-a753-15b2-23a7c74c99a5_37e4b11e-99e6-af06-5dc8-67e522e0e3d0",
+            "policy_id": "s3-public-access",
+            "resource_arn": "arn:aws-us-gov:s3:::orch-live-test-<member-a>-denylisted",
+            "severity_label": "HIGH",
+            "execution_id": "",
+            "guardrail_allowed": false,
+            "guardrail_reason": "resource_tagged_do_not_remediate",
+            "region": "us-gov-west-1",
+            "outcome": "blocked",
+            "nist_controls": [
+              "AC-3",
+              "SC-7"
+            ],
+            "title": "S3 general purpose buckets should block public access",
+            "execution_ts": "2026-12-23T15:19:24.503Z"
+          }
+        ]
+      },
+      "sg-member": {
+        "finding_account": "member-b",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "Success",
+            "generator_id": "security-control/EC2.13",
+            "mode": "auto",
+            "finding_id": "live-test/20261223T151859/sg-member",
+            "resource_type": "AwsEc2SecurityGroup",
+            "action_document": "remediation-orchestrator-RevokeOpenSshRdpIngress",
+            "account_id": "<member-a>",
+            "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:f43a76ba-f055-4479-100c-c227324ce4ad_337b0e3d-1252-1992-3b4d-4f6e178b2113",
+            "policy_id": "open-ssh",
+            "resource_arn": "arn:aws-us-gov:ec2:us-gov-west-1:<member-a>:security-group/sg-0e69211eb2b222ab0",
+            "severity_label": "HIGH",
+            "execution_id": "8b5a8d6e-6b68-5881-877d-39810ea6cc90",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-gov-west-1",
+            "outcome": "executed",
+            "nist_controls": [
+              "SC-7",
+              "AC-4"
+            ],
+            "title": "Security groups should not allow ingress from 0.0.0.0/0 or ::/0 to port 22",
+            "execution_ts": "2026-12-23T15:19:46.350Z"
+          }
+        ],
+        "automation": {
+          "ran_in": "member-b",
+          "document": "arn:aws-us-gov:ssm:us-gov-west-1:<hub>:document/remediation-orchestrator-RevokeOpenSshRdpIngress",
+          "status": "Success",
+          "executed_by": "arn:aws-us-gov:sts::<member-a>:assumed-role/remediation-orchestrator-member-execution-role/remediation-orchestrator",
+          "steps": {
+            "RevokeOpenIngress": "Success",
+            "NotifyStep": "Success"
+          }
+        }
+      },
+      "rate-1": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "",
+            "generator_id": "live-test/rate-limit",
+            "mode": "dry_run",
+            "finding_id": "live-test/20261223T151859/rate-1",
+            "resource_type": "Other",
+            "account_id": "<member-a>",
+            "action_document": "",
+            "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:6404cbb3-b349-88a8-b4fc-b467adadff95_0c200b3b-ee35-39f5-66ef-2ee1dfe5d8e6",
+            "policy_id": "live-test-rate-limit",
+            "resource_arn": "live-test-rate-1",
+            "severity_label": "LOW",
+            "execution_id": "",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-gov-west-1",
+            "outcome": "dry_run",
+            "nist_controls": [],
+            "title": "Rate limit test 1",
+            "execution_ts": "2026-12-23T15:19:33.205Z"
+          }
+        ]
+      },
+      "rate-2": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "",
+            "generator_id": "live-test/rate-limit",
+            "mode": "dry_run",
+            "finding_id": "live-test/20261223T151859/rate-2",
+            "resource_type": "Other",
+            "account_id": "<member-a>",
+            "action_document": "",
+            "policy_id": "live-test-rate-limit",
+            "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:673f4302-61f3-ef54-32fb-b27c8e286c8d_1ce9584e-50f6-1995-a574-33669911f4f6",
+            "resource_arn": "live-test-rate-2",
+            "severity_label": "LOW",
+            "execution_id": "",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-gov-west-1",
+            "outcome": "dry_run",
+            "nist_controls": [],
+            "title": "Rate limit test 2",
+            "execution_ts": "2026-12-23T15:19:55.560Z"
+          }
+        ]
+      },
+      "rate-3": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "",
+            "generator_id": "live-test/rate-limit",
+            "mode": "dry_run",
+            "finding_id": "live-test/20261223T151859/rate-3",
+            "resource_type": "Other",
+            "action_document": "",
+            "account_id": "<member-a>",
+            "policy_id": "live-test-rate-limit",
+            "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:6e53aefe-ec0d-5725-69d2-c6cc5b61200d_911a8ea2-00c6-9314-0da7-181495f30c02",
+            "resource_arn": "live-test-rate-3",
+            "severity_label": "LOW",
+            "execution_id": "",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-gov-west-1",
+            "outcome": "dry_run",
+            "nist_controls": [],
+            "title": "Rate limit test 3",
+            "execution_ts": "2026-12-23T15:20:15.859Z"
+          }
+        ]
+      },
+      "rate-4": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "",
+            "generator_id": "live-test/rate-limit",
+            "mode": "dry_run",
+            "finding_id": "live-test/20261223T151859/rate-4",
+            "resource_type": "Other",
+            "action_document": "",
+            "account_id": "<member-a>",
+            "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:fab72b39-262e-4dba-691c-3ed5b5568009_d696f72c-ecae-8c32-ec06-49a0eb7bda13",
+            "policy_id": "live-test-rate-limit",
+            "resource_arn": "live-test-rate-4",
+            "severity_label": "LOW",
+            "execution_id": "",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-gov-west-1",
+            "outcome": "dry_run",
+            "nist_controls": [],
+            "title": "Rate limit test 4",
+            "execution_ts": "2026-12-23T15:20:38.801Z"
+          }
+        ]
+      },
+      "rate-5": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "",
+            "generator_id": "live-test/rate-limit",
+            "mode": "dry_run",
+            "finding_id": "live-test/20261223T151859/rate-5",
+            "resource_type": "Other",
+            "action_document": "",
+            "account_id": "<member-a>",
+            "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:48ccddaf-cd59-3d87-6af8-e3f21ea78ff7_f7ecba9a-3693-7b9c-9eae-5fe4ccbc60b8",
+            "policy_id": "live-test-rate-limit",
+            "resource_arn": "live-test-rate-5",
+            "severity_label": "LOW",
+            "execution_id": "",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-gov-west-1",
+            "outcome": "dry_run",
+            "nist_controls": [],
+            "title": "Rate limit test 5",
+            "execution_ts": "2026-12-23T15:20:55.524Z"
+          }
+        ]
+      },
+      "rate-6": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "",
+            "generator_id": "live-test/rate-limit",
+            "mode": "dry_run",
+            "finding_id": "live-test/20261223T151859/rate-6",
+            "resource_type": "Other",
+            "action_document": "",
+            "account_id": "<member-a>",
+            "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:62c40d71-b1f5-ae95-8241-f4cf25f26d9b_d5e06aaf-ca3f-2790-6492-8038efedde9f",
+            "policy_id": "live-test-rate-limit",
+            "resource_arn": "live-test-rate-6",
+            "severity_label": "LOW",
+            "execution_id": "",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-gov-west-1",
+            "outcome": "dry_run",
+            "nist_controls": [],
+            "title": "Rate limit test 6",
+            "execution_ts": "2026-12-23T15:21:16.364Z"
+          }
+        ]
+      },
+      "rate-7": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "",
+            "generator_id": "live-test/rate-limit",
+            "mode": "dry_run",
+            "finding_id": "live-test/20261223T151859/rate-7",
+            "resource_type": "Other",
+            "account_id": "<member-a>",
+            "action_document": "",
+            "policy_id": "live-test-rate-limit",
+            "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:5ddce62d-0c3f-b227-8e16-2aa3178b0fb7_fb388f09-3706-d0f9-f945-fb2eb1afc65a",
+            "resource_arn": "live-test-rate-7",
+            "severity_label": "LOW",
+            "execution_id": "",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-gov-west-1",
+            "outcome": "dry_run",
+            "nist_controls": [],
+            "title": "Rate limit test 7",
+            "execution_ts": "2026-12-23T15:21:37.221Z"
+          }
+        ]
+      },
+      "guardduty-sample": {
+        "finding_account": "member-b",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "",
+            "generator_id": "arn:aws-us-gov:guardduty:us-gov-west-1:<member-a>:detector/ced151b7e52d917339b6ab5f10ebc983",
+            "mode": "dry_run",
+            "finding_id": "arn:aws-us-gov:guardduty:us-gov-west-1:<member-a>:detector/ced151b7e52d917339b6ab5f10ebc983/finding/5453da3585e745758cf9faef536291af",
+            "resource_type": "AwsEc2Instance",
+            "action_document": "",
+            "account_id": "<member-a>",
+            "policy_id": "default",
+            "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:94dc1ae7-1d02-a687-21bf-17f825f92db1_7485790c-4a64-b663-db32-f959c79591a2",
+            "resource_arn": "arn:aws-us-gov:ec2:us-gov-west-1:<member-a>:instance/i-99999999",
+            "severity_label": "LOW",
+            "execution_id": "",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-gov-west-1",
+            "outcome": "dry_run",
+            "nist_controls": [],
+            "title": "The API GeneratedFindingAPIName was invoked using root credentials.",
+            "execution_ts": "2026-12-23T15:19:35.822Z"
+          }
+        ]
+      }
+    },
+    "resource_state_after": {
+      "hub_bucket_block_public_access": {
+        "BlockPublicAcls": true,
+        "IgnorePublicAcls": true,
+        "BlockPublicPolicy": true,
+        "RestrictPublicBuckets": true
+      },
+      "member_bucket_block_public_access": {
+        "BlockPublicAcls": true,
+        "IgnorePublicAcls": true,
+        "BlockPublicPolicy": true,
+        "RestrictPublicBuckets": true
+      },
+      "denylisted_bucket_block_public_access": {
+        "BlockPublicAcls": false,
+        "IgnorePublicAcls": false,
+        "BlockPublicPolicy": false,
+        "RestrictPublicBuckets": false
+      },
+      "security_group_rules_before": [
+        "22 from 0.0.0.0/0",
+        "5432 from 0.0.0.0/0",
+        "443 from 0.0.0.0/0",
+        "22 from 10.0.0.0/8"
+      ],
+      "security_group_rules_after": [
+        "22 from 10.0.0.0/8",
+        "443 from 0.0.0.0/0"
+      ],
+      "victim_role_inline_policies": [],
+      "victim_role_revoke_policy": null,
+      "circuit_breaker": "false"
+    }
+  },
+  "gaps": {
+    "run_id": "20261223T150751",
+    "accounts": {
+      "hub": "<hub>",
+      "member-a": "<member-a>",
+      "member-b": "<member-a>"
+    },
+    "scoped_approver": {
+      "finding": "scoped-approver-150844",
+      "steps": [
+        {
+          "step": "Approve from a role without the grant",
+          "http_status": 403,
+          "response": "{\"message\":\"Forbidden\"}",
+          "at": "2026-12-23T15:08:58.081219+00:00",
+          "pending_request": {
+            "consumed": false,
+            "decision": null,
+            "decided_by": null
+          }
+        },
+        {
+          "step": "a tampered link from the granted role",
+          "http_status": 403,
+          "response": "Invalid or tampered approval link.",
+          "at": "2026-12-23T15:09:00.455585+00:00",
+          "pending_request": {
+            "consumed": false,
+            "decision": null,
+            "decided_by": null
+          }
+        },
+        {
+          "step": "Approve with the grant, delivery blocked",
+          "http_status": 503,
+          "response": "Delivery not confirmed. Retry the same decision with the same IAM session.",
+          "at": "2026-12-23T15:09:32.888474+00:00",
+          "pending_request": {
+            "consumed": false,
+            "decision": "approve",
+            "decided_by": "arn:aws-us-gov:sts::<hub>:assumed-role/live-test-approver/approver-one"
+          }
+        },
+        {
+          "step": "the same Approve from another session of the role",
+          "http_status": 409,
+          "response": "Request expired, resolved, or reserved by another decision/approver.",
+          "at": "2026-12-23T15:09:34.443321+00:00",
+          "pending_request": {
+            "consumed": false,
+            "decision": "approve",
+            "decided_by": "arn:aws-us-gov:sts::<hub>:assumed-role/live-test-approver/approver-one"
+          }
+        },
+        {
+          "step": "the same Approve retried by the reserving session",
+          "http_status": 503,
+          "response": "Delivery not confirmed. Retry the same decision with the same IAM session.",
+          "at": "2026-12-23T15:09:39.939678+00:00",
+          "pending_request": {
+            "consumed": false,
+            "decision": "approve",
+            "decided_by": "arn:aws-us-gov:sts::<hub>:assumed-role/live-test-approver/approver-one"
+          }
+        },
+        {
+          "step": "the same Approve retried by the reserving session",
+          "http_status": 503,
+          "response": "Delivery not confirmed. Retry the same decision with the same IAM session.",
+          "at": "2026-12-23T15:09:56.686174+00:00",
+          "pending_request": {
+            "consumed": false,
+            "decision": "approve",
+            "decided_by": "arn:aws-us-gov:sts::<hub>:assumed-role/live-test-approver/approver-one"
+          }
+        },
+        {
+          "step": "the same Approve retried by the reserving session",
+          "http_status": 503,
+          "response": "Delivery not confirmed. Retry the same decision with the same IAM session.",
+          "at": "2026-12-23T15:10:13.625619+00:00",
+          "pending_request": {
+            "consumed": false,
+            "decision": "approve",
+            "decided_by": "arn:aws-us-gov:sts::<hub>:assumed-role/live-test-approver/approver-one"
+          }
+        },
+        {
+          "step": "the same Approve retried by the reserving session",
+          "http_status": 503,
+          "response": "Delivery not confirmed. Retry the same decision with the same IAM session.",
+          "at": "2026-12-23T15:10:30.292559+00:00",
+          "pending_request": {
+            "consumed": false,
+            "decision": "approve",
+            "decided_by": "arn:aws-us-gov:sts::<hub>:assumed-role/live-test-approver/approver-one"
+          }
+        },
+        {
+          "step": "the same Approve retried by the reserving session",
+          "http_status": 503,
+          "response": "Delivery not confirmed. Retry the same decision with the same IAM session.",
+          "at": "2026-12-23T15:10:47.018741+00:00",
+          "pending_request": {
+            "consumed": false,
+            "decision": "approve",
+            "decided_by": "arn:aws-us-gov:sts::<hub>:assumed-role/live-test-approver/approver-one"
+          }
+        },
+        {
+          "step": "the same Approve retried by the reserving session",
+          "http_status": 503,
+          "response": "Delivery not confirmed. Retry the same decision with the same IAM session.",
+          "at": "2026-12-23T15:11:03.693610+00:00",
+          "pending_request": {
+            "consumed": false,
+            "decision": "approve",
+            "decided_by": "arn:aws-us-gov:sts::<hub>:assumed-role/live-test-approver/approver-one"
+          }
+        },
+        {
+          "step": "the same Approve retried by the reserving session",
+          "http_status": 503,
+          "response": "Delivery not confirmed. Retry the same decision with the same IAM session.",
+          "at": "2026-12-23T15:11:20.432190+00:00",
+          "pending_request": {
+            "consumed": false,
+            "decision": "approve",
+            "decided_by": "arn:aws-us-gov:sts::<hub>:assumed-role/live-test-approver/approver-one"
+          }
+        },
+        {
+          "step": "the same Approve retried by the reserving session",
+          "http_status": 503,
+          "response": "Delivery not confirmed. Retry the same decision with the same IAM session.",
+          "at": "2026-12-23T15:11:37.369354+00:00",
+          "pending_request": {
+            "consumed": false,
+            "decision": "approve",
+            "decided_by": "arn:aws-us-gov:sts::<hub>:assumed-role/live-test-approver/approver-one"
+          }
+        },
+        {
+          "step": "the same Approve retried by the reserving session",
+          "http_status": 503,
+          "response": "Delivery not confirmed. Retry the same decision with the same IAM session.",
+          "at": "2026-12-23T15:11:54.175587+00:00",
+          "pending_request": {
+            "consumed": false,
+            "decision": "approve",
+            "decided_by": "arn:aws-us-gov:sts::<hub>:assumed-role/live-test-approver/approver-one"
+          }
+        },
+        {
+          "step": "the same Approve retried by the reserving session",
+          "http_status": 503,
+          "response": "Delivery not confirmed. Retry the same decision with the same IAM session.",
+          "at": "2026-12-23T15:12:11.054238+00:00",
+          "pending_request": {
+            "consumed": false,
+            "decision": "approve",
+            "decided_by": "arn:aws-us-gov:sts::<hub>:assumed-role/live-test-approver/approver-one"
+          }
+        },
+        {
+          "step": "the same Approve retried by the reserving session",
+          "http_status": 503,
+          "response": "Delivery not confirmed. Retry the same decision with the same IAM session.",
+          "at": "2026-12-23T15:12:27.988726+00:00",
+          "pending_request": {
+            "consumed": false,
+            "decision": "approve",
+            "decided_by": "arn:aws-us-gov:sts::<hub>:assumed-role/live-test-approver/approver-one"
+          }
+        },
+        {
+          "step": "the same Approve retried by the reserving session",
+          "http_status": 503,
+          "response": "Delivery not confirmed. Retry the same decision with the same IAM session.",
+          "at": "2026-12-23T15:12:44.677169+00:00",
+          "pending_request": {
+            "consumed": false,
+            "decision": "approve",
+            "decided_by": "arn:aws-us-gov:sts::<hub>:assumed-role/live-test-approver/approver-one"
+          }
+        },
+        {
+          "step": "the same Approve retried by the reserving session",
+          "http_status": 503,
+          "response": "Delivery not confirmed. Retry the same decision with the same IAM session.",
+          "at": "2026-12-23T15:13:01.474987+00:00",
+          "pending_request": {
+            "consumed": false,
+            "decision": "approve",
+            "decided_by": "arn:aws-us-gov:sts::<hub>:assumed-role/live-test-approver/approver-one"
+          }
+        },
+        {
+          "step": "the same Approve retried by the reserving session",
+          "http_status": 503,
+          "response": "Delivery not confirmed. Retry the same decision with the same IAM session.",
+          "at": "2026-12-23T15:13:18.286962+00:00",
+          "pending_request": {
+            "consumed": false,
+            "decision": "approve",
+            "decided_by": "arn:aws-us-gov:sts::<hub>:assumed-role/live-test-approver/approver-one"
+          }
+        },
+        {
+          "step": "the same Approve retried by the reserving session",
+          "http_status": 503,
+          "response": "Delivery not confirmed. Retry the same decision with the same IAM session.",
+          "at": "2026-12-23T15:13:35.222440+00:00",
+          "pending_request": {
+            "consumed": false,
+            "decision": "approve",
+            "decided_by": "arn:aws-us-gov:sts::<hub>:assumed-role/live-test-approver/approver-one"
+          }
+        },
+        {
+          "step": "the same Approve retried by the reserving session",
+          "http_status": 200,
+          "response": "Decision delivered: approve.",
+          "at": "2026-12-23T15:13:52.191071+00:00",
+          "pending_request": {
+            "consumed": true,
+            "decision": "approve",
+            "decided_by": "arn:aws-us-gov:sts::<hub>:assumed-role/live-test-approver/approver-one"
+          }
+        }
+      ],
+      "other_calls": {
+        "dynamodb:Scan on the ledger": "AccessDeniedException",
+        "states:ListExecutions": "AccessDeniedException",
+        "ssm:GetParameter on the circuit breaker": "AccessDeniedException"
+      }
+    },
+    "findings": {
+      "f32-bare": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "Success",
+            "generator_id": "live-test/gap-s3-name",
+            "mode": "auto",
+            "finding_id": "live-test/20261223T150751/f32-bare",
+            "resource_type": "Other",
+            "action_document": "remediation-orchestrator-S3PublicAccessRemediation",
+            "account_id": "<member-a>",
+            "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:ef22c81f-a2e8-7b3b-9d68-abd8174917c4_822c968f-1f4d-d729-06bb-d477b751a9d6",
+            "policy_id": "live-test-gap-s3-name",
+            "resource_arn": "orch-live-test-<member-a>-bare",
+            "severity_label": "HIGH",
+            "execution_id": "16ce06e7-5635-5bca-85fd-6b557fa57ddb",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-gov-west-1",
+            "outcome": "executed",
+            "nist_controls": [],
+            "title": "Live test: bare bucket name",
+            "execution_ts": "2026-12-23T15:08:36.906Z"
+          }
+        ],
+        "automation": {
+          "ran_in": "member-a",
+          "document": "arn:aws-us-gov:ssm:us-gov-west-1:<hub>:document/remediation-orchestrator-S3PublicAccessRemediation",
+          "status": "Success",
+          "executed_by": "arn:aws-us-gov:sts::<member-a>:assumed-role/remediation-orchestrator-member-execution-role/remediation-orchestrator",
+          "steps": {
+            "ExtractBucketName": "Success",
+            "PutPublicAccessBlock": "Success",
+            "NotifyStep": "Success"
+          },
+          "parameters": {
+            "AccountId": [
+              "<member-a>"
+            ],
+            "AutomationAssumeRole": [
+              "arn:aws-us-gov:iam::<member-a>:role/remediation-orchestrator-s3-automation-role"
+            ],
+            "FindingId": [
+              "live-test/20261223T150751/f32-bare"
+            ],
+            "ResourceArn": [
+              "orch-live-test-<member-a>-bare"
+            ]
+          }
+        }
+      },
+      "f32-bare-tagged": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "",
+            "generator_id": "live-test/gap-s3-name",
+            "mode": "auto",
+            "finding_id": "live-test/20261223T150751/f32-bare-tagged",
+            "resource_type": "Other",
+            "action_document": "remediation-orchestrator-S3PublicAccessRemediation",
+            "account_id": "<member-a>",
+            "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:e45772ed-6180-22d7-0409-a6eff81bd68d_7aad48c3-926c-eada-5dd6-a5d0af48ad69",
+            "policy_id": "live-test-gap-s3-name",
+            "resource_arn": "orch-live-test-<member-a>-bare-tagged",
+            "severity_label": "HIGH",
+            "execution_id": "",
+            "guardrail_allowed": false,
+            "guardrail_reason": "resource_tagged_do_not_remediate",
+            "region": "us-gov-west-1",
+            "outcome": "blocked",
+            "nist_controls": [],
+            "title": "Live test: bare bucket name",
+            "execution_ts": "2026-12-23T15:08:25.574Z"
+          }
+        ]
+      },
+      "f33-own-document-arn": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "Success",
+            "generator_id": "live-test/gap-s3-arn",
+            "mode": "auto",
+            "finding_id": "live-test/20261223T150751/f33-own-document-arn",
+            "resource_type": "AwsS3Bucket",
+            "action_document": "arn:aws-us-gov:ssm:us-gov-west-1:<hub>:document/remediation-orchestrator-S3PublicAccessRemediation",
+            "account_id": "<member-a>",
+            "policy_id": "live-test-gap-s3-arn",
+            "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:1b24b51f-ced2-57e7-c8e6-51ecb5b420d2_50cc90ce-fd15-8e38-026c-9caf405a3bf3",
+            "resource_arn": "arn:aws-us-gov:s3:::orch-live-test-<member-a>-by-arn",
+            "severity_label": "HIGH",
+            "execution_id": "91b67bcb-d1d4-5669-b3e9-4e9667a5cfe6",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-gov-west-1",
+            "outcome": "executed",
+            "nist_controls": [],
+            "title": "Live test: own document named by ARN",
+            "execution_ts": "2026-12-23T15:08:36.503Z"
+          }
+        ],
+        "automation": {
+          "ran_in": "member-a",
+          "document": "arn:aws-us-gov:ssm:us-gov-west-1:<hub>:document/remediation-orchestrator-S3PublicAccessRemediation",
+          "status": "Success",
+          "executed_by": "arn:aws-us-gov:sts::<member-a>:assumed-role/remediation-orchestrator-member-execution-role/remediation-orchestrator",
+          "steps": {
+            "ExtractBucketName": "Success",
+            "PutPublicAccessBlock": "Success",
+            "NotifyStep": "Success"
+          },
+          "parameters": {
+            "AccountId": [
+              "<member-a>"
+            ],
+            "AutomationAssumeRole": [
+              "arn:aws-us-gov:iam::<member-a>:role/remediation-orchestrator-s3-automation-role"
+            ],
+            "FindingId": [
+              "live-test/20261223T150751/f33-own-document-arn"
+            ],
+            "ResourceArn": [
+              "arn:aws-us-gov:s3:::orch-live-test-<member-a>-by-arn"
+            ]
+          }
+        }
+      },
+      "f33-external-suffix": {
+        "finding_account": "hub",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "Success",
+            "generator_id": "live-test/gap-external",
+            "mode": "auto",
+            "finding_id": "live-test/20261223T150751/f33-external-suffix",
+            "resource_type": "Other",
+            "account_id": "<hub>",
+            "action_document": "orch-live-test-S3PublicAccessRemediation",
+            "policy_id": "live-test-gap-external",
+            "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:de6efee7-8173-3755-82c8-67bce55fb89b_ed84a224-f137-026c-28b6-c41eb3964f83",
+            "resource_arn": "live-test-nothing",
+            "severity_label": "HIGH",
+            "execution_id": "7a20697f-35b1-52ce-b5de-557e2ebefedc",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-gov-west-1",
+            "outcome": "executed",
+            "nist_controls": [],
+            "title": "Live test: external document",
+            "execution_ts": "2026-12-23T15:08:29.051Z"
+          }
+        ],
+        "automation": {
+          "ran_in": "hub",
+          "document": "orch-live-test-S3PublicAccessRemediation",
+          "status": "Success",
+          "executed_by": "arn:aws-us-gov:sts::<hub>:assumed-role/remediation-orchestrator-execute-remediation-role/remediation-orchestrator-execute-remediation",
+          "steps": {
+            "Nothing": "Success"
+          },
+          "parameters": {
+            "FindingId": [
+              "live-test/20261223T150751/f33-external-suffix"
+            ],
+            "ResourceArn": [
+              "live-test-nothing"
+            ]
+          }
+        }
+      },
+      "tagged-principal": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "",
+            "generator_id": "live-test/gap-approval",
+            "mode": "approval_required",
+            "finding_id": "live-test/20261223T150751/tagged-principal",
+            "resource_type": "AwsIamAccessKey",
+            "action_document": "remediation-orchestrator-RevokeRoleSessions",
+            "account_id": "<member-a>",
+            "policy_id": "live-test-gap-approval",
+            "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:aa32c424-5c79-5a5d-5f70-39c03bc9d62c_77ef847d-52f6-f4a2-5582-504f364cd497",
+            "resource_arn": "AWS::IAM::AccessKey:<access-key-id>",
+            "severity_label": "HIGH",
+            "execution_id": "",
+            "guardrail_allowed": false,
+            "guardrail_reason": "principal_tagged_do_not_remediate",
+            "region": "us-gov-west-1",
+            "outcome": "blocked",
+            "nist_controls": [],
+            "title": "Live test: tagged role's credentials",
+            "execution_ts": "2026-12-23T15:08:29.824Z"
+          }
+        ]
+      },
+      "tagged-role-resource": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "",
+            "generator_id": "live-test/gap-approval",
+            "mode": "approval_required",
+            "finding_id": "live-test/20261223T150751/tagged-role-resource",
+            "resource_type": "AwsIamRole",
+            "account_id": "<member-a>",
+            "action_document": "remediation-orchestrator-RevokeRoleSessions",
+            "policy_id": "live-test-gap-approval",
+            "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:4fefb1c9-19bd-4058-64be-96fe7d0f989f_e43c6804-9f5a-390d-70dd-f38714871d4d",
+            "resource_arn": "arn:aws-us-gov:iam::<member-a>:role/live-test-tagged-role",
+            "severity_label": "HIGH",
+            "execution_id": "",
+            "guardrail_allowed": false,
+            "guardrail_reason": "principal_tagged_do_not_remediate",
+            "region": "us-gov-west-1",
+            "outcome": "blocked",
+            "nist_controls": [],
+            "title": "Live test: tagged role as the resource",
+            "execution_ts": "2026-12-23T15:08:33.022Z"
+          }
+        ]
+      },
+      "event-0": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "",
+            "generator_id": "live-test/gap-events",
+            "mode": "dry_run",
+            "finding_id": "live-test/20261223T150751/event-0",
+            "resource_type": "Other",
+            "account_id": "<member-a>",
+            "action_document": "",
+            "policy_id": "live-test-gap-events",
+            "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:b856ef83-ac3d-5007-99fb-566b0072376b_36c70941-5e26-a111-b107-4bafd60ddabc",
+            "resource_arn": "live-test-event-0",
+            "severity_label": "HIGH",
+            "execution_id": "",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-gov-west-1",
+            "outcome": "dry_run",
+            "nist_controls": [],
+            "title": "Live test (event-0)",
+            "execution_ts": "2026-12-23T15:08:39.481Z"
+          }
+        ]
+      },
+      "event-1": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "",
+            "generator_id": "live-test/gap-events",
+            "mode": "dry_run",
+            "finding_id": "live-test/20261223T150751/event-1",
+            "resource_type": "Other",
+            "action_document": "",
+            "account_id": "<member-a>",
+            "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:d3b9459c-ccc4-11f2-daa8-d35be8ca00ab_7cddaa21-cc22-e7c4-2b88-85177de2d548",
+            "policy_id": "live-test-gap-events",
+            "resource_arn": "live-test-event-1",
+            "severity_label": "HIGH",
+            "execution_id": "",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-gov-west-1",
+            "outcome": "dry_run",
+            "nist_controls": [],
+            "title": "Live test (event-1)",
+            "execution_ts": "2026-12-23T15:08:41.234Z"
+          }
+        ]
+      },
+      "event-2": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "",
+            "generator_id": "live-test/gap-events",
+            "mode": "dry_run",
+            "finding_id": "live-test/20261223T150751/event-2",
+            "resource_type": "Other",
+            "action_document": "",
+            "account_id": "<member-a>",
+            "policy_id": "live-test-gap-events",
+            "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:68c939f1-7b2d-506d-3aae-617f9c777798_c216dce5-ded3-7db8-12ea-a9cd5b79be2b",
+            "resource_arn": "live-test-event-2",
+            "severity_label": "HIGH",
+            "execution_id": "",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-gov-west-1",
+            "outcome": "dry_run",
+            "nist_controls": [],
+            "title": "Live test (event-2)",
+            "execution_ts": "2026-12-23T15:08:41.384Z"
+          }
+        ]
+      },
+      "event-3": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "",
+            "generator_id": "live-test/gap-events",
+            "mode": "dry_run",
+            "finding_id": "live-test/20261223T150751/event-3",
+            "resource_type": "Other",
+            "action_document": "",
+            "account_id": "<member-a>",
+            "policy_id": "live-test-gap-events",
+            "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:467d7070-d890-52f3-ee10-ca39a1815c4d_e1271f4a-d8fd-856f-aa52-a23a6bdc1f4c",
+            "resource_arn": "live-test-event-3",
+            "severity_label": "HIGH",
+            "execution_id": "",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-gov-west-1",
+            "outcome": "dry_run",
+            "nist_controls": [],
+            "title": "Live test (event-3)",
+            "execution_ts": "2026-12-23T15:08:36.159Z"
+          }
+        ]
+      },
+      "event-4": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "",
+            "generator_id": "live-test/gap-events",
+            "mode": "dry_run",
+            "finding_id": "live-test/20261223T150751/event-4",
+            "resource_type": "Other",
+            "account_id": "<member-a>",
+            "action_document": "",
+            "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:47a571e6-240d-747b-9a99-54b5afa23e0b_059a1f77-5f22-e3be-0790-afe38c2388fe",
+            "policy_id": "live-test-gap-events",
+            "resource_arn": "live-test-event-4",
+            "severity_label": "HIGH",
+            "execution_id": "",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-gov-west-1",
+            "outcome": "dry_run",
+            "nist_controls": [],
+            "title": "Live test (event-4)",
+            "execution_ts": "2026-12-23T15:08:42.153Z"
+          }
+        ]
+      },
+      "event-5": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "",
+            "generator_id": "live-test/gap-events",
+            "mode": "dry_run",
+            "finding_id": "live-test/20261223T150751/event-5",
+            "resource_type": "Other",
+            "action_document": "",
+            "account_id": "<member-a>",
+            "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:06c1a98d-c908-2974-6b06-f38f85d01ebd_02d40d99-e932-6ced-c02d-3b1d24612dee",
+            "policy_id": "live-test-gap-events",
+            "resource_arn": "live-test-event-5",
+            "severity_label": "HIGH",
+            "execution_id": "",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-gov-west-1",
+            "outcome": "dry_run",
+            "nist_controls": [],
+            "title": "Live test (event-5)",
+            "execution_ts": "2026-12-23T15:08:39.257Z"
+          }
+        ]
+      },
+      "event-6": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "",
+            "generator_id": "live-test/gap-events",
+            "mode": "dry_run",
+            "finding_id": "live-test/20261223T150751/event-6",
+            "resource_type": "Other",
+            "account_id": "<member-a>",
+            "action_document": "",
+            "policy_id": "live-test-gap-events",
+            "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:6d6055c9-4799-670e-5e4d-de63c4c52e17_6423ec34-f36a-9dd0-5838-e5d3fa2cadc2",
+            "resource_arn": "live-test-event-6",
+            "severity_label": "HIGH",
+            "execution_id": "",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-gov-west-1",
+            "outcome": "dry_run",
+            "nist_controls": [],
+            "title": "Live test (event-6)",
+            "execution_ts": "2026-12-23T15:08:36.083Z"
+          }
+        ]
+      },
+      "event-7": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "",
+            "generator_id": "live-test/gap-events",
+            "mode": "dry_run",
+            "finding_id": "live-test/20261223T150751/event-7",
+            "resource_type": "Other",
+            "account_id": "<member-a>",
+            "action_document": "",
+            "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:138ac34b-c763-4f91-c5fc-0aaf408570a1_1968ffa8-cc08-4a27-bb49-5d1d0f53dac7",
+            "policy_id": "live-test-gap-events",
+            "resource_arn": "live-test-event-7",
+            "severity_label": "HIGH",
+            "execution_id": "",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-gov-west-1",
+            "outcome": "dry_run",
+            "nist_controls": [],
+            "title": "Live test (event-7)",
+            "execution_ts": "2026-12-23T15:08:38.639Z"
+          }
+        ]
+      },
+      "event-8": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "",
+            "generator_id": "live-test/gap-events",
+            "mode": "dry_run",
+            "finding_id": "live-test/20261223T150751/event-8",
+            "resource_type": "Other",
+            "account_id": "<member-a>",
+            "action_document": "",
+            "policy_id": "live-test-gap-events",
+            "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:25656b75-461c-c232-2861-48eb0d13c848_8176968d-b3eb-aa19-411a-f6dc7547a6c7",
+            "resource_arn": "live-test-event-8",
+            "severity_label": "HIGH",
+            "execution_id": "",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-gov-west-1",
+            "outcome": "dry_run",
+            "nist_controls": [],
+            "title": "Live test (event-8)",
+            "execution_ts": "2026-12-23T15:08:35.384Z"
+          }
+        ]
+      },
+      "event-9": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "",
+            "generator_id": "live-test/gap-events",
+            "mode": "dry_run",
+            "finding_id": "live-test/20261223T150751/event-9",
+            "resource_type": "Other",
+            "action_document": "",
+            "account_id": "<member-a>",
+            "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:aad0b14c-b6a1-a1bb-ae39-5377b520af8f_80274736-d01f-0dc1-3a72-4822106a8559",
+            "policy_id": "live-test-gap-events",
+            "resource_arn": "live-test-event-9",
+            "severity_label": "HIGH",
+            "execution_id": "",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-gov-west-1",
+            "outcome": "dry_run",
+            "nist_controls": [],
+            "title": "Live test (event-9)",
+            "execution_ts": "2026-12-23T15:08:42.535Z"
+          }
+        ]
+      },
+      "event-10": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "",
+            "generator_id": "live-test/gap-events",
+            "mode": "dry_run",
+            "finding_id": "live-test/20261223T150751/event-10",
+            "resource_type": "Other",
+            "account_id": "<member-a>",
+            "action_document": "",
+            "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:d5064234-adb3-281e-f607-65a6f8c001f6_3721fb1e-46c8-f57d-5129-bcb6bda16426",
+            "policy_id": "live-test-gap-events",
+            "resource_arn": "live-test-event-10",
+            "severity_label": "HIGH",
+            "execution_id": "",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-gov-west-1",
+            "outcome": "dry_run",
+            "nist_controls": [],
+            "title": "Live test (event-10)",
+            "execution_ts": "2026-12-23T15:08:41.414Z"
+          }
+        ]
+      },
+      "event-11": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "",
+            "generator_id": "live-test/gap-events",
+            "mode": "dry_run",
+            "finding_id": "live-test/20261223T150751/event-11",
+            "resource_type": "Other",
+            "action_document": "",
+            "account_id": "<member-a>",
+            "policy_id": "live-test-gap-events",
+            "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:7d0ba740-ca5b-1c05-43e6-42677c9e2694_66ecbf81-3c6f-96ce-1850-2a0f0e272568",
+            "resource_arn": "live-test-event-11",
+            "severity_label": "HIGH",
+            "execution_id": "",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-gov-west-1",
+            "outcome": "dry_run",
+            "nist_controls": [],
+            "title": "Live test (event-11)",
+            "execution_ts": "2026-12-23T15:08:41.244Z"
+          }
+        ]
+      },
+      "scoped-approver-150844": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "arn:aws-us-gov:sts::<hub>:assumed-role/live-test-approver/approver-one",
+            "execution_status": "Success",
+            "generator_id": "live-test/gap-approval",
+            "mode": "approval_required",
+            "finding_id": "live-test/20261223T150751/scoped-approver-150844",
+            "resource_type": "AwsIamAccessKey",
+            "account_id": "<member-a>",
+            "action_document": "remediation-orchestrator-RevokeRoleSessions",
+            "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:45c38446-299c-1cee-8317-cb74d2e7ad46_54079f58-16e1-471f-8ba3-ccfa28cc0ecc",
+            "policy_id": "live-test-gap-approval",
+            "resource_arn": "AWS::IAM::AccessKey:<access-key-id>",
+            "severity_label": "HIGH",
+            "execution_id": "fbb85590-4914-5e1d-bbd2-84cc392c0322",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-gov-west-1",
+            "outcome": "executed",
+            "nist_controls": [],
+            "title": "Live test: scoped approver (scoped-approver-150844)",
+            "execution_ts": "2026-12-23T15:14:02.520Z"
+          }
+        ],
+        "automation": {
+          "ran_in": "member-a",
+          "document": "arn:aws-us-gov:ssm:us-gov-west-1:<hub>:document/remediation-orchestrator-RevokeRoleSessions",
+          "status": "Success",
+          "executed_by": "arn:aws-us-gov:sts::<member-a>:assumed-role/remediation-orchestrator-member-execution-role/remediation-orchestrator",
+          "steps": {
+            "RevokeSessions": "Success",
+            "NotifyStep": "Success"
+          },
+          "parameters": {
+            "AccountId": [
+              "<member-a>"
+            ],
+            "AutomationAssumeRole": [
+              "arn:aws-us-gov:iam::<member-a>:role/remediation-orchestrator-revoke-sessions-automation-role"
+            ],
+            "FindingId": [
+              "live-test/20261223T150751/scoped-approver-150844"
+            ],
+            "ResourceArn": [
+              "AWS::IAM::AccessKey:<access-key-id>"
+            ],
+            "RoleName": [
+              "live-test-victim-role"
+            ]
+          }
+        }
+      }
+    },
+    "events": {
+      "findings_in_one_import_call": 12,
+      "executions": 12,
+      "findings_per_execution": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "direct": {
+      "region-not-served": {
+        "execution": {
+          "status": "SUCCEEDED",
+          "started": "2026-12-23 09:08:21.988000-06:00",
+          "stopped": "2026-12-23 09:08:25.327000-06:00",
+          "states_entered": [
+            {
+              "at": "2026-12-23 09:08:22.009000-06:00",
+              "state": "NormalizeFinding"
+            },
+            {
+              "at": "2026-12-23 09:08:22.150000-06:00",
+              "state": "ProcessFindings"
+            },
+            {
+              "at": "2026-12-23 09:08:22.150000-06:00",
+              "state": "CheckSkip"
+            },
+            {
+              "at": "2026-12-23 09:08:22.150000-06:00",
+              "state": "LookupPolicy"
+            },
+            {
+              "at": "2026-12-23 09:08:23.231000-06:00",
+              "state": "CheckGuardrails"
+            },
+            {
+              "at": "2026-12-23 09:08:24.111000-06:00",
+              "state": "GuardrailChoice"
+            },
+            {
+              "at": "2026-12-23 09:08:24.111000-06:00",
+              "state": "RecordBlocked"
+            }
+          ]
+        },
+        "ledger": {
+          "live-test/20261223T150751/region-not-served": [
+            {
+              "decided_by": "system",
+              "execution_status": "",
+              "generator_id": "live-test/gap-s3-name",
+              "mode": "auto",
+              "finding_id": "live-test/20261223T150751/region-not-served",
+              "resource_type": "AwsS3Bucket",
+              "account_id": "<member-a>",
+              "action_document": "remediation-orchestrator-S3PublicAccessRemediation",
+              "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:live-test-20261223T150751-region-not-served",
+              "policy_id": "live-test-gap-s3-name",
+              "resource_arn": "arn:aws-us-gov:s3:::orch-live-test-<member-a>-bare-tagged",
+              "severity_label": "HIGH",
+              "execution_id": "",
+              "guardrail_allowed": false,
+              "guardrail_reason": "region_not_served",
+              "region": "us-gov-east-1",
+              "outcome": "blocked",
+              "nist_controls": [],
+              "title": "Live test (region-not-served)",
+              "execution_ts": "2026-12-23T15:08:24.111Z"
+            }
+          ]
+        }
+      },
+      "account-not-onboarded": {
+        "execution": {
+          "status": "SUCCEEDED",
+          "started": "2026-12-23 09:08:23.654000-06:00",
+          "stopped": "2026-12-23 09:08:25.458000-06:00",
+          "states_entered": [
+            {
+              "at": "2026-12-23 09:08:23.677000-06:00",
+              "state": "NormalizeFinding"
+            },
+            {
+              "at": "2026-12-23 09:08:23.792000-06:00",
+              "state": "ProcessFindings"
+            },
+            {
+              "at": "2026-12-23 09:08:23.792000-06:00",
+              "state": "CheckSkip"
+            },
+            {
+              "at": "2026-12-23 09:08:23.792000-06:00",
+              "state": "LookupPolicy"
+            },
+            {
+              "at": "2026-12-23 09:08:23.949000-06:00",
+              "state": "CheckGuardrails"
+            },
+            {
+              "at": "2026-12-23 09:08:24.155000-06:00",
+              "state": "GuardrailChoice"
+            },
+            {
+              "at": "2026-12-23 09:08:24.155000-06:00",
+              "state": "RecordBlocked"
+            }
+          ]
+        },
+        "ledger": {
+          "live-test/20261223T150751/account-not-onboarded": [
+            {
+              "decided_by": "system",
+              "execution_status": "",
+              "generator_id": "live-test/gap-s3-name",
+              "mode": "auto",
+              "finding_id": "live-test/20261223T150751/account-not-onboarded",
+              "resource_type": "AwsS3Bucket",
+              "account_id": "<outside>",
+              "action_document": "remediation-orchestrator-S3PublicAccessRemediation",
+              "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:live-test-20261223T150751-account-not-onboarded",
+              "policy_id": "live-test-gap-s3-name",
+              "resource_arn": "arn:aws-us-gov:s3:::orch-live-test-<member-a>-bare-tagged",
+              "severity_label": "HIGH",
+              "execution_id": "",
+              "guardrail_allowed": false,
+              "guardrail_reason": "account_not_onboarded",
+              "region": "us-gov-west-1",
+              "outcome": "blocked",
+              "nist_controls": [],
+              "title": "Live test (account-not-onboarded)",
+              "execution_ts": "2026-12-23T15:08:24.155Z"
+            }
+          ]
+        }
+      },
+      "timeout": {
+        "execution": {
+          "status": "TIMED_OUT",
+          "started": "2026-12-23 09:14:42.143000-06:00",
+          "stopped": "2026-12-23 09:16:42.143000-06:00",
+          "states_entered": [
+            {
+              "at": "2026-12-23 09:14:42.164000-06:00",
+              "state": "NormalizeFinding"
+            },
+            {
+              "at": "2026-12-23 09:14:42.308000-06:00",
+              "state": "ProcessFindings"
+            },
+            {
+              "at": "2026-12-23 09:14:42.308000-06:00",
+              "state": "CheckSkip"
+            },
+            {
+              "at": "2026-12-23 09:14:42.308000-06:00",
+              "state": "CheckSkip"
+            },
+            {
+              "at": "2026-12-23 09:14:42.308000-06:00",
+              "state": "CheckSkip"
+            },
+            {
+              "at": "2026-12-23 09:14:42.308000-06:00",
+              "state": "CheckSkip"
+            },
+            {
+              "at": "2026-12-23 09:14:42.308000-06:00",
+              "state": "CheckSkip"
+            },
+            {
+              "at": "2026-12-23 09:14:42.308000-06:00",
+              "state": "LookupPolicy"
+            },
+            {
+              "at": "2026-12-23 09:14:42.308000-06:00",
+              "state": "LookupPolicy"
+            },
+            {
+              "at": "2026-12-23 09:14:42.308000-06:00",
+              "state": "LookupPolicy"
+            },
+            {
+              "at": "2026-12-23 09:14:42.308000-06:00",
+              "state": "LookupPolicy"
+            },
+            {
+              "at": "2026-12-23 09:14:42.379000-06:00",
+              "state": "LookupPolicy"
+            },
+            {
+              "at": "2026-12-23 09:14:42.707000-06:00",
+              "state": "CheckGuardrails"
+            },
+            {
+              "at": "2026-12-23 09:14:43.294000-06:00",
+              "state": "GuardrailChoice"
+            },
+            {
+              "at": "2026-12-23 09:14:43.294000-06:00",
+              "state": "ModeChoice"
+            },
+            {
+              "at": "2026-12-23 09:14:43.294000-06:00",
+              "state": "RequestApproval"
+            },
+            {
+              "at": "2026-12-23 09:14:43.394000-06:00",
+              "state": "CheckGuardrails"
+            },
+            {
+              "at": "2026-12-23 09:14:43.508000-06:00",
+              "state": "CheckGuardrails"
+            },
+            {
+              "at": "2026-12-23 09:14:43.508000-06:00",
+              "state": "CheckGuardrails"
+            },
+            {
+              "at": "2026-12-23 09:14:43.508000-06:00",
+              "state": "CheckGuardrails"
+            },
+            {
+              "at": "2026-12-23 09:14:43.934000-06:00",
+              "state": "GuardrailChoice"
+            },
+            {
+              "at": "2026-12-23 09:14:43.934000-06:00",
+              "state": "ModeChoice"
+            },
+            {
+              "at": "2026-12-23 09:14:43.934000-06:00",
+              "state": "RequestApproval"
+            },
+            {
+              "at": "2026-12-23 09:14:44.719000-06:00",
+              "state": "GuardrailChoice"
+            },
+            {
+              "at": "2026-12-23 09:14:44.719000-06:00",
+              "state": "ModeChoice"
+            },
+            {
+              "at": "2026-12-23 09:14:44.719000-06:00",
+              "state": "RequestApproval"
+            },
+            {
+              "at": "2026-12-23 09:14:45.364000-06:00",
+              "state": "GuardrailChoice"
+            },
+            {
+              "at": "2026-12-23 09:14:45.364000-06:00",
+              "state": "GuardrailChoice"
+            },
+            {
+              "at": "2026-12-23 09:14:45.364000-06:00",
+              "state": "ModeChoice"
+            },
+            {
+              "at": "2026-12-23 09:14:45.364000-06:00",
+              "state": "ModeChoice"
+            },
+            {
+              "at": "2026-12-23 09:14:45.364000-06:00",
+              "state": "RequestApproval"
+            },
+            {
+              "at": "2026-12-23 09:14:45.364000-06:00",
+              "state": "RequestApproval"
+            }
+          ]
+        },
+        "ledger": {
+          "live-test/20261223T150751/waiting-0": [
+            {
+              "decided_by": "system",
+              "execution_status": "TIMED_OUT",
+              "generator_id": "live-test/gap-approval",
+              "mode": "n/a",
+              "finding_id": "live-test/20261223T150751/waiting-0",
+              "resource_type": "AwsIamAccessKey",
+              "action_document": "",
+              "account_id": "<member-a>",
+              "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:live-test-20261223T150751-timeout",
+              "policy_id": "n/a",
+              "resource_arn": "AWS::IAM::AccessKey:<access-key-id>",
+              "severity_label": "HIGH",
+              "execution_id": "",
+              "guardrail_allowed": null,
+              "guardrail_reason": "execution_timed_out",
+              "region": "us-gov-west-1",
+              "outcome": "timed_out",
+              "nist_controls": [],
+              "title": "Live test (waiting-0)",
+              "execution_ts": "2026-12-23T15:16:42.143Z"
+            }
+          ],
+          "live-test/20261223T150751/waiting-1": [
+            {
+              "decided_by": "system",
+              "execution_status": "TIMED_OUT",
+              "generator_id": "live-test/gap-approval",
+              "mode": "n/a",
+              "finding_id": "live-test/20261223T150751/waiting-1",
+              "resource_type": "AwsIamAccessKey",
+              "account_id": "<member-a>",
+              "action_document": "",
+              "policy_id": "n/a",
+              "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:live-test-20261223T150751-timeout",
+              "resource_arn": "AWS::IAM::AccessKey:<access-key-id>",
+              "severity_label": "HIGH",
+              "execution_id": "",
+              "guardrail_allowed": null,
+              "guardrail_reason": "execution_timed_out",
+              "region": "us-gov-west-1",
+              "outcome": "timed_out",
+              "nist_controls": [],
+              "title": "Live test (waiting-1)",
+              "execution_ts": "2026-12-23T15:16:42.143Z"
+            }
+          ],
+          "live-test/20261223T150751/waiting-2": [
+            {
+              "decided_by": "system",
+              "execution_status": "TIMED_OUT",
+              "generator_id": "live-test/gap-approval",
+              "mode": "n/a",
+              "finding_id": "live-test/20261223T150751/waiting-2",
+              "resource_type": "AwsIamAccessKey",
+              "account_id": "<member-a>",
+              "action_document": "",
+              "policy_id": "n/a",
+              "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:live-test-20261223T150751-timeout",
+              "resource_arn": "AWS::IAM::AccessKey:<access-key-id>",
+              "severity_label": "HIGH",
+              "execution_id": "",
+              "guardrail_allowed": null,
+              "guardrail_reason": "execution_timed_out",
+              "region": "us-gov-west-1",
+              "outcome": "timed_out",
+              "nist_controls": [],
+              "title": "Live test (waiting-2)",
+              "execution_ts": "2026-12-23T15:16:42.143Z"
+            }
+          ],
+          "live-test/20261223T150751/waiting-3": [
+            {
+              "decided_by": "system",
+              "execution_status": "TIMED_OUT",
+              "generator_id": "live-test/gap-approval",
+              "mode": "n/a",
+              "finding_id": "live-test/20261223T150751/waiting-3",
+              "resource_type": "AwsIamAccessKey",
+              "action_document": "",
+              "account_id": "<member-a>",
+              "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:live-test-20261223T150751-timeout",
+              "policy_id": "n/a",
+              "resource_arn": "AWS::IAM::AccessKey:<access-key-id>",
+              "severity_label": "HIGH",
+              "execution_id": "",
+              "guardrail_allowed": null,
+              "guardrail_reason": "execution_timed_out",
+              "region": "us-gov-west-1",
+              "outcome": "timed_out",
+              "nist_controls": [],
+              "title": "Live test (waiting-3)",
+              "execution_ts": "2026-12-23T15:16:42.143Z"
+            }
+          ],
+          "live-test/20261223T150751/waiting-4": [
+            {
+              "decided_by": "system",
+              "execution_status": "TIMED_OUT",
+              "generator_id": "live-test/gap-approval",
+              "mode": "n/a",
+              "finding_id": "live-test/20261223T150751/waiting-4",
+              "resource_type": "AwsIamAccessKey",
+              "action_document": "",
+              "account_id": "<member-a>",
+              "policy_id": "n/a",
+              "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:live-test-20261223T150751-timeout",
+              "resource_arn": "AWS::IAM::AccessKey:<access-key-id>",
+              "severity_label": "HIGH",
+              "execution_id": "",
+              "guardrail_allowed": null,
+              "guardrail_reason": "execution_timed_out",
+              "region": "us-gov-west-1",
+              "outcome": "timed_out",
+              "nist_controls": [],
+              "title": "Live test (waiting-4)",
+              "execution_ts": "2026-12-23T15:16:42.143Z"
+            }
+          ],
+          "live-test/20261223T150751/waiting-5": [
+            {
+              "decided_by": "system",
+              "execution_status": "TIMED_OUT",
+              "generator_id": "live-test/gap-approval",
+              "mode": "n/a",
+              "finding_id": "live-test/20261223T150751/waiting-5",
+              "resource_type": "AwsIamAccessKey",
+              "action_document": "",
+              "account_id": "<member-a>",
+              "policy_id": "n/a",
+              "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:live-test-20261223T150751-timeout",
+              "resource_arn": "AWS::IAM::AccessKey:<access-key-id>",
+              "severity_label": "HIGH",
+              "execution_id": "",
+              "guardrail_allowed": null,
+              "guardrail_reason": "execution_timed_out",
+              "region": "us-gov-west-1",
+              "outcome": "timed_out",
+              "nist_controls": [],
+              "title": "Live test (waiting-5)",
+              "execution_ts": "2026-12-23T15:16:42.143Z"
+            }
+          ],
+          "live-test/20261223T150751/waiting-6": [
+            {
+              "decided_by": "system",
+              "execution_status": "TIMED_OUT",
+              "generator_id": "live-test/gap-approval",
+              "mode": "n/a",
+              "finding_id": "live-test/20261223T150751/waiting-6",
+              "resource_type": "AwsIamAccessKey",
+              "action_document": "",
+              "account_id": "<member-a>",
+              "policy_id": "n/a",
+              "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:live-test-20261223T150751-timeout",
+              "resource_arn": "AWS::IAM::AccessKey:<access-key-id>",
+              "severity_label": "HIGH",
+              "execution_id": "",
+              "guardrail_allowed": null,
+              "guardrail_reason": "execution_timed_out",
+              "region": "us-gov-west-1",
+              "outcome": "timed_out",
+              "nist_controls": [],
+              "title": "Live test (waiting-6)",
+              "execution_ts": "2026-12-23T15:16:42.143Z"
+            }
+          ]
+        }
+      }
+    },
+    "time_limit": {
+      "before": 8100,
+      "after_restore": 8100
+    },
+    "f34": {
+      "status": "Failed",
+      "failure": "Step fails when it is Poll action status for completion. Traceback (most recent call last):\n\n  File \"/tmp/4940fcdb-09f5-4344-a6e2-00ea57e42921-2026-12-23-15-08-26/customer_script.py\", line 51, in handler\n    raise ValueError(f\"{resource_arn} is not an IAM user ARN.\")\n\nValueError: arn::iam::<hub>:user/live-test-no-such-user is not an IAM user ARN.\n\nValueError - arn::iam::<hub>:user/live-test-no-such-user is not an IAM user ARN.. Please refer to Automation Service Troubleshooting Guide for more diagnosis details."
+    },
+    "block_public_access": {
+      "bare": {
+        "BlockPublicAcls": true,
+        "IgnorePublicAcls": true,
+        "BlockPublicPolicy": true,
+        "RestrictPublicBuckets": true
+      },
+      "bare-tagged": {
+        "BlockPublicAcls": false,
+        "IgnorePublicAcls": false,
+        "BlockPublicPolicy": false,
+        "RestrictPublicBuckets": false
+      },
+      "by-arn": {
+        "BlockPublicAcls": true,
+        "IgnorePublicAcls": true,
+        "BlockPublicPolicy": true,
+        "RestrictPublicBuckets": true
+      }
+    },
+    "role_inline_policies": {
+      "live-test-victim-role": [
+        "AWSRevokeOlderSessions"
+      ],
+      "live-test-tagged-role": []
+    },
+    "usage": {
+      "since": "2026-12-23T15:07:51.857284+00:00",
+      "lambda": {
+        "remediation-orchestrator-check-guardrails": {
+          "memory_mb": 128,
+          "invocations": 30.0,
+          "duration_ms": 12263
+        },
+        "remediation-orchestrator-record-ledger": {
+          "memory_mb": 128,
+          "invocations": 24.0,
+          "duration_ms": 3805
+        },
+        "remediation-orchestrator-export-evidence": {
+          "memory_mb": 256,
+          "invocations": 0,
+          "duration_ms": 0
+        },
+        "remediation-orchestrator-record-timeout": {
+          "memory_mb": 128,
+          "invocations": 0,
+          "duration_ms": 0
+        },
+        "remediation-orchestrator-lookup-policy": {
+          "memory_mb": 128,
+          "invocations": 29.0,
+          "duration_ms": 3849
+        },
+        "remediation-orchestrator-request-approval": {
+          "memory_mb": 128,
+          "invocations": 6.0,
+          "duration_ms": 1461
+        },
+        "remediation-orchestrator-normalize-finding": {
+          "memory_mb": 128,
+          "invocations": 25.0,
+          "duration_ms": 154
+        },
+        "remediation-orchestrator-approval-callback": {
+          "memory_mb": 128,
+          "invocations": 19.0,
+          "duration_ms": 2871
+        },
+        "remediation-orchestrator-execute-remediation": {
+          "memory_mb": 128,
+          "invocations": 4.0,
+          "duration_ms": 30699
+        }
+      }
+    }
+  },
+  "playbooks": {
+    "run_id": "20261223T152723",
+    "accounts": {
+      "hub": "<hub>",
+      "member-a": "<member-a>",
+      "member-b": "<member-a>"
+    },
+    "findings": {
+      "compromised-credentials": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "Success",
+            "generator_id": "live-test/guardduty-shaped",
+            "mode": "auto",
+            "finding_id": "live-test/20261223T152723/compromised-credentials",
+            "resource_type": "AwsIamAccessKey",
+            "account_id": "<member-a>",
+            "action_document": "remediation-orchestrator-DisableCompromisedCredentials",
+            "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:2e737eb5-e465-681a-05be-09a224513aea_bc46ae54-3480-cc46-83f3-238150fb1d1f",
+            "policy_id": "guardduty-compromised-credentials",
+            "resource_arn": "AWS::IAM::AccessKey:<access-key-id>",
+            "severity_label": "HIGH",
+            "execution_id": "f2107827-75fd-5970-95c7-96531e95f1e8",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-gov-west-1",
+            "outcome": "executed",
+            "nist_controls": [
+              "AC-2",
+              "IR-4"
+            ],
+            "title": "API was invoked from a known malicious IP address",
+            "execution_ts": "2026-12-23T15:28:21.822Z"
+          }
+        ],
+        "automation": {
+          "ran_in": "member-a",
+          "document": "arn:aws-us-gov:ssm:us-gov-west-1:<hub>:document/remediation-orchestrator-DisableCompromisedCredentials",
+          "status": "Success",
+          "executed_by": "arn:aws-us-gov:sts::<member-a>:assumed-role/remediation-orchestrator-member-execution-role/remediation-orchestrator",
+          "steps": {
+            "DisableAllAccessKeys": "Success",
+            "NotifyStep": "Success"
+          }
+        }
+      },
+      "stale-keys-stale": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "Success",
+            "generator_id": "security-control/IAM.3",
+            "mode": "auto",
+            "finding_id": "live-test/20261223T152723/stale-keys-stale",
+            "resource_type": "AwsIamUser",
+            "account_id": "<member-a>",
+            "action_document": "remediation-orchestrator-DeactivateStaleAccessKeys",
+            "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:622db99e-658e-074b-77ad-f4ef534cd3cb_1d15ccf5-e513-aefe-7497-67f003ee078a",
+            "policy_id": "stale-access-keys",
+            "resource_arn": "arn:aws-us-gov:iam::<member-a>:user/live-test-stale",
+            "severity_label": "MEDIUM",
+            "execution_id": "0b7cebbc-0154-518a-a72f-05417532aa1e",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-gov-west-1",
+            "outcome": "executed",
+            "nist_controls": [
+              "IA-5(1)",
+              "AC-2(3)"
+            ],
+            "title": "IAM users' access keys should be rotated every 90 days or less",
+            "execution_ts": "2026-12-23T15:28:21.568Z"
+          }
+        ],
+        "automation": {
+          "ran_in": "member-a",
+          "document": "arn:aws-us-gov:ssm:us-gov-west-1:<hub>:document/remediation-orchestrator-DeactivateStaleAccessKeys",
+          "status": "Success",
+          "executed_by": "arn:aws-us-gov:sts::<member-a>:assumed-role/remediation-orchestrator-member-execution-role/remediation-orchestrator",
+          "steps": {
+            "DeactivateStaleKeys": "Success",
+            "NotifyStep": "Success"
+          }
+        }
+      },
+      "stale-keys-exempt": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "Success",
+            "generator_id": "security-control/IAM.3",
+            "mode": "auto",
+            "finding_id": "live-test/20261223T152723/stale-keys-exempt",
+            "resource_type": "AwsIamUser",
+            "account_id": "<member-a>",
+            "action_document": "remediation-orchestrator-DeactivateStaleAccessKeys",
+            "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:76d0b91a-3cfa-e5ff-b79b-de1b4c3e836d_add3d3b0-4fe0-0fec-0b46-646a88c46bef",
+            "policy_id": "stale-access-keys",
+            "resource_arn": "arn:aws-us-gov:iam::<member-a>:user/live-test-exempt",
+            "severity_label": "MEDIUM",
+            "execution_id": "a849b06f-756b-5d4a-acd0-f8ce141153dc",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-gov-west-1",
+            "outcome": "executed",
+            "nist_controls": [
+              "IA-5(1)",
+              "AC-2(3)"
+            ],
+            "title": "IAM users' access keys should be rotated every 90 days or less",
+            "execution_ts": "2026-12-23T15:28:18.008Z"
+          }
+        ],
+        "automation": {
+          "ran_in": "member-a",
+          "document": "arn:aws-us-gov:ssm:us-gov-west-1:<hub>:document/remediation-orchestrator-DeactivateStaleAccessKeys",
+          "status": "Success",
+          "executed_by": "arn:aws-us-gov:sts::<member-a>:assumed-role/remediation-orchestrator-member-execution-role/remediation-orchestrator",
+          "steps": {
+            "DeactivateStaleKeys": "Success",
+            "NotifyStep": "Success"
+          }
+        }
+      },
+      "compromised-instance": {
+        "finding_account": "member-b",
+        "ledger": [
+          {
+            "decided_by": "system",
+            "execution_status": "Success",
+            "generator_id": "live-test/guardduty-shaped",
+            "mode": "auto",
+            "finding_id": "live-test/20261223T152723/compromised-instance",
+            "resource_type": "AwsEc2Instance",
+            "account_id": "<member-a>",
+            "action_document": "remediation-orchestrator-IsolateCompromisedInstance",
+            "policy_id": "guardduty-compromised-instance",
+            "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:eccc276f-1bbc-bcf9-7256-65ab32742513_a8d33ef9-59bf-603d-290f-4cdcbb78581b",
+            "resource_arn": "arn:aws-us-gov:ec2:us-gov-west-1:<member-a>:instance/i-0a8b02f6535d7b3f7",
+            "severity_label": "HIGH",
+            "execution_id": "4c32f08c-69d8-51dd-8d73-d849edb67506",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-gov-west-1",
+            "outcome": "executed",
+            "nist_controls": [
+              "IR-4",
+              "SC-7"
+            ],
+            "title": "The EC2 instance is querying a domain name associated with a known command and control server",
+            "execution_ts": "2026-12-23T15:28:27.604Z"
+          }
+        ],
+        "automation": {
+          "ran_in": "member-b",
+          "document": "arn:aws-us-gov:ssm:us-gov-west-1:<hub>:document/remediation-orchestrator-IsolateCompromisedInstance",
+          "status": "Success",
+          "executed_by": "arn:aws-us-gov:sts::<member-a>:assumed-role/remediation-orchestrator-member-execution-role/remediation-orchestrator",
+          "steps": {
+            "IsolateInstance": "Success",
+            "CheckIfShouldStop": "Success",
+            "NotifyStep": "Success",
+            "StopInstanceStep": "Pending"
+          }
+        }
+      },
+      "approval-denied": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "arn:aws-us-gov:sts::<hub>:assumed-role/<sso-role>/<user>",
+            "execution_status": "",
+            "generator_id": "live-test/guardduty-shaped",
+            "mode": "approval_required",
+            "finding_id": "live-test/20261223T152723/approval-denied",
+            "resource_type": "AwsIamAccessKey",
+            "action_document": "remediation-orchestrator-RevokeRoleSessions",
+            "account_id": "<member-a>",
+            "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:d0ab4ba6-3b6e-1e59-dc73-8b0a3075ad2a_9400ad80-1594-72ab-7a68-f7a4f56c2023",
+            "policy_id": "guardduty-role-credential-exfiltration",
+            "resource_arn": "AWS::IAM::AccessKey:<access-key-id>",
+            "severity_label": "HIGH",
+            "execution_id": "",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-gov-west-1",
+            "outcome": "denied",
+            "nist_controls": [
+              "AC-2",
+              "IR-4",
+              "IA-5"
+            ],
+            "title": "Live test: role credentials used from outside AWS (approval-denied)",
+            "execution_ts": "2026-12-23T15:28:15.312Z"
+          }
+        ]
+      },
+      "approval-timeout": {
+        "finding_account": "member-a",
+        "ledger": [
+          {
+            "decided_by": "system (approval timed out)",
+            "execution_status": "",
+            "generator_id": "live-test/guardduty-shaped",
+            "mode": "approval_required",
+            "finding_id": "live-test/20261223T152723/approval-timeout",
+            "resource_type": "AwsIamAccessKey",
+            "action_document": "remediation-orchestrator-RevokeRoleSessions",
+            "account_id": "<member-a>",
+            "policy_id": "guardduty-role-credential-exfiltration",
+            "workflow_execution_arn": "arn:aws-us-gov:states:us-gov-west-1:<hub>:execution:remediation-orchestrator:213f395d-688c-6512-fdb5-6a786b322dc2_2a901d6e-6be1-2cfd-23e8-3bdc3db30e8e",
+            "resource_arn": "AWS::IAM::AccessKey:<access-key-id>",
+            "severity_label": "HIGH",
+            "execution_id": "",
+            "guardrail_allowed": true,
+            "guardrail_reason": null,
+            "region": "us-gov-west-1",
+            "outcome": "denied",
+            "nist_controls": [
+              "AC-2",
+              "IR-4",
+              "IA-5"
+            ],
+            "title": "Live test: role credentials used from outside AWS (approval-timeout)",
+            "execution_ts": "2026-12-23T15:43:11.956Z"
+          }
+        ]
+      }
+    },
+    "resource_state_after": {
+      "users": {
+        "compromised": {
+          "access_keys": [
+            "Inactive"
+          ],
+          "tags": [
+            "CompromisedCredentials",
+            "RemediationFindingId"
+          ]
+        },
+        "stale": {
+          "access_keys": [
+            "Inactive"
+          ],
+          "tags": []
+        },
+        "exempt": {
+          "access_keys": [
+            "Active"
+          ],
+          "tags": [
+            "break-glass"
+          ]
+        }
+      },
+      "victim_role_inline_policies": [],
+      "instance": {
+        "state": "running",
+        "tags": [
+          "IsolatedForIR",
+          "IsolationFindingId",
+          "Name"
+        ],
+        "security_groups_before": [
+          "default"
+        ],
+        "security_groups_after": [
+          {
+            "tags": {
+              "Purpose": "incident-response-isolation"
+            },
+            "ingress_rules": 0,
+            "egress_rules": 0
+          }
+        ],
+        "snapshots": [
+          {
+            "state": "completed",
+            "volume_gb": 8
+          }
+        ]
+      },
+      "deny_link_response": {
+        "status": 200,
+        "body": "Decision delivered: deny."
+      }
+    }
+  },
+  "evidence_export": {
+    "invocation": {
+      "documents_written": [
+        "remediation-orchestrator/periods/2026-12-23T15Z/<member-a>-us-gov-east-1.json",
+        "remediation-orchestrator/periods/2026-12-23T15Z/<member-a>-us-gov-west-1.json",
+        "remediation-orchestrator/periods/2026-12-23T15Z/<hub>-us-gov-west-1.json",
+        "remediation-orchestrator/periods/2026-12-23T15Z/<outside>-us-gov-west-1.json"
+      ],
+      "ledger_items_processed": 49
+    },
+    "documents": {
+      "remediation-orchestrator/periods/2026-12-23T15Z/<member-a>-us-gov-east-1.json": {
+        "account": "<member-a>",
+        "status": "pass",
+        "summary": "1 finding(s) evaluated between 2026-12-23T15:00:00+00:00 and 2026-12-23T16:00:00+00:00; 0 remediated, 0 dry-run, 1 blocked by guardrail, 0 denied, 0 failed, 0 timed out",
+        "sha256": "b0001de7a84c370b0357ca9b8f6a0dbb19468a62ad354bc9440d44aeb54f3af5"
+      },
+      "remediation-orchestrator/periods/2026-12-23T15Z/<member-a>-us-gov-west-1.json": {
+        "account": "<member-a>",
+        "status": "fail",
+        "summary": "45 finding(s) evaluated between 2026-12-23T15:00:00+00:00 and 2026-12-23T16:00:00+00:00; 9 remediated, 23 dry-run, 4 blocked by guardrail, 2 denied, 0 failed, 7 timed out",
+        "sha256": "b6387861702c7edaf945f68400fecf9ed47f15e7c7b36cd5504a70502faec137"
+      },
+      "remediation-orchestrator/periods/2026-12-23T15Z/<hub>-us-gov-west-1.json": {
+        "account": "<hub>",
+        "status": "pass",
+        "summary": "2 finding(s) evaluated between 2026-12-23T15:00:00+00:00 and 2026-12-23T16:00:00+00:00; 2 remediated, 0 dry-run, 0 blocked by guardrail, 0 denied, 0 failed, 0 timed out",
+        "sha256": "4ec177b08fa8080a3ce037f432cd8ff656adb5f7cf5238e780d97f13e99607ec"
+      },
+      "remediation-orchestrator/periods/2026-12-23T15Z/<outside>-us-gov-west-1.json": {
+        "account": "<outside>",
+        "status": "pass",
+        "summary": "1 finding(s) evaluated between 2026-12-23T15:00:00+00:00 and 2026-12-23T16:00:00+00:00; 0 remediated, 0 dry-run, 1 blocked by guardrail, 0 denied, 0 failed, 0 timed out",
+        "sha256": "609524ddcbf3c74d4da85c687bcbcbcea1ed418a31b9021f253aa49c4dcdd29a"
+      }
+    },
+    "ledger_rows": {
+      "<member-a> 2026-12-23T15": 46,
+      "<hub> 2026-12-23T15": 2,
+      "<outside> 2026-12-23T15": 1
+    }
+  }
+}

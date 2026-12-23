@@ -7,6 +7,10 @@ follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Documentation
+- Live run 11: AWS GovCloud. Live run 12: the Wiz bridge and patch now, which
+  `examples/org-mode/live_test_intake.py` reproduces. The example takes
+  `enable_wiz_finding_bridge`, `wiz_finding_bridge` and
+  `patch_now_github_repository`.
 - Live run 10 (`docs/PROOF.md`): a narrowly scoped approver, the F32-F34
   fixes, the principal tag, region and account blocks, timeout records for a
   seven-finding batch, and cost. `examples/org-mode/live_test_gaps.py`
@@ -72,6 +76,18 @@ follow [Semantic Versioning](https://semver.org/).
 - OpenSSF Scorecard workflow (`.github/workflows/scorecard.yml`, weekly and
   on push to `main`, results published to api.scorecard.dev only) and a
   Scorecard badge in the README.
+
+### Fixed
+- `patch_now_github_repository` takes optional `owner_id` and `repository_id`.
+  Without them the patch-now role refused every repository created after
+  July 15, 2026, whose OIDC subject carries both IDs.
+- A hub with `patch_now_github_repository` and its members can be created in
+  one apply, as `examples/org-mode` does; the plan failed on `for_each`.
+- `enable_wiz_finding_bridge = true` gave no way to set the bridge's field
+  paths, so every Wiz finding arrived with a placeholder resource that no
+  playbook could act on. The new `wiz_finding_bridge` variable passes them on.
+- The Wiz bridge function follows `enable_lambda_reserved_concurrency = false`.
+  It always reserved 5, which fails in an account with a low Lambda limit.
 
 ### Changed
 - `modules/playbook-roles`: with `hub.patch_now_role_arn` set, creates
