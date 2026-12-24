@@ -43,6 +43,10 @@ Read [Upgrade to 2.3.0](docs/OPERATIONS.md#upgrade-to-230) first, and the
 
 ## How it works
 
+A 50-second walkthrough (narrated, with captions):
+
+https://github.com/user-attachments/assets/4050872f-787a-42f3-b805-45d347d943e0
+
 ```mermaid
 flowchart TB
   SH["Security Hub finding<br/>GuardDuty, Config, Inspector, Wiz"] --> EB["EventBridge rule"]
