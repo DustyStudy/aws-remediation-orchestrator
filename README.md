@@ -43,9 +43,42 @@ Read [Upgrade to 2.3.0](docs/OPERATIONS.md#upgrade-to-230) first, and the
 
 ## How it works
 
-A 50-second walkthrough (narrated, with captions):
+A 112-second film (narrated):
 
-https://github.com/user-attachments/assets/4050872f-787a-42f3-b805-45d347d943e0
+https://github.com/user-attachments/assets/337783d2-f770-44df-a4ab-8a8939b362cb
+
+<details>
+<summary>Transcript</summary>
+
+A security alert. And an automatic fix comes down. But the alert was wrong. And that was your checkout server. The fix
+did more damage than the problem.
+
+This is AWS Remediation Orchestrator. Every Security Hub finding in scope is checked, against your policy, and three
+guardrails, before anything is touched.
+
+Take a low-risk one. SSH, open to the whole internet. You set this policy to auto. So the fix runs on its own. It
+removes that one rule. The narrower rule stays.
+
+Now, a disruptive one. GuardDuty flags a server. The fix would isolate it from the network. So nothing moves. It waits
+for a person. And no answer in time, counts as no. Approved. And even now, the guardrails are checked again. Only then,
+a snapshot. And isolation.
+
+Some things should never be touched. Tag them, and the fix never starts. And when a noisy detector floods in, the rate
+limit holds. Extra fixes are blocked. If it keeps coming, the circuit breaker trips. And everything pauses.
+
+Every decision lands in an audit ledger, exported as compliance evidence.
+
+Seven playbooks come built in. One deployment, for a whole AWS organization. Wiz findings too, if you want them.
+Live-tested in commercial AWS, and in GovCloud.
+
+Start in dry run. It records what it would do, and changes nothing.
+
+Free, and open source. Nothing moves, until it should.
+
+The film shows v2.3.0. The opening accident is an illustration, and the flood is simulated with the release's own
+limiter. [docs/PROOF.md](docs/PROOF.md) lists what the live runs covered and what they did not.
+
+</details>
 
 ```mermaid
 flowchart TB
