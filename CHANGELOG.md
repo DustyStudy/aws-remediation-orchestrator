@@ -6,6 +6,16 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- `scripts/wiz-response-action/send_to_orchestrator.py`: a custom response
+  action for Wiz Remediation and Response (Outpost Lite). It imports one
+  finding (`generator_id` `wiz/action/handoff`) into Security Hub in the
+  account that owns the resource, so the orchestrator applies its policy,
+  guardrails, approval, playbook and ledger. Supports S3 buckets, EC2
+  security groups, EC2 instances and IAM users in the orchestrator's region.
+  Not yet run in a real Wiz tenant. See its README and the example in
+  `docs/POLICY_REGISTRY.md`.
+
 ## [2.3.0] - 2026-12-23
 
 Adds org-wide Windows patching, lets the Wiz bridge name real resources, and

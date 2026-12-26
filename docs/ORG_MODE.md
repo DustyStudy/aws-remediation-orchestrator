@@ -123,5 +123,8 @@ publish approval or result emails or use the data key.
   (empty by default); a rerouted finding is never run unattended (`auto`
   becomes `approval_required`, recorded as `mode_forced_by` in the ledger);
   and accounts outside `org_member_account_ids` are `account_not_onboarded`.
+  The Wiz response action (`scripts/wiz-response-action`) imports in the
+  member account itself, so nothing is rerouted and this forced approval
+  does not apply: set `approval_required` on its policies yourself.
 - **The management account** is best left out. Its findings are then
   logged and never acted on.
