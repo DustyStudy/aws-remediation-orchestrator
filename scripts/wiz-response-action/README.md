@@ -144,6 +144,9 @@ You need:
   (default `us-east-1`).
 - A profile for the hub account and one for a member account in
   `member_account_ids`, each able to create and delete the resources below.
+- If your SCPs deny IAM users in member accounts, add
+  `--management <profile>` to `setup` and `cleanup`. A service-managed
+  StackSet from the management account then creates and deletes the user.
 - `boto3` and Terraform on the path (the script reads `terraform output`).
 
 It creates and deletes real resources, at a small cost: three S3 buckets, a
