@@ -122,6 +122,44 @@ and match `wiz/action/patch`. More examples are in
 `terraform/terraform.tfvars.example` and
 [`docs/POLICY_REGISTRY.md`](../../docs/POLICY_REGISTRY.md).
 
+## Test it without Wiz
+
+[`examples/org-mode/live_test_wiz_action.py`](../../examples/org-mode/live_test_wiz_action.py)
+runs this file as it is against your own deployment, with a small stand-in
+for the `wiz` package, and checks the ledger and the resources afterwards.
+Not yet run: no result is recorded in `docs/PROOF.md`.
+
+```sh
+cd examples/org-mode
+python live_test_wiz_action.py setup   --hub <profile> --member-a <profile>
+python live_test_wiz_action.py send    --hub <profile> --member-a <profile>
+python live_test_wiz_action.py collect --hub <profile> --member-a <profile>
+python live_test_wiz_action.py cleanup --hub <profile> --member-a <profile>
+```
+
+You need:
+
+- An applied [`examples/org-mode`](../../examples/org-mode) deployment, with
+  the default `open_ingress_revoke_ports`. `--region` is its region
+  (default `us-east-1`).
+- A profile for the hub account and one for a member account in
+  `member_account_ids`, each able to create and delete the resources below.
+- `boto3` and Terraform on the path (the script reads `terraform output`).
+
+It creates and deletes real resources, at a small cost: three S3 buckets, a
+security group attached to nothing, an IAM user without keys, an IAM role in
+each account whose only permission is `securityhub:BatchImportFindings`, and
+four policy items that match only `wiz/action/live-test`. Three of those are
+`auto`, so run `cleanup` when you are done; it is safe to run again after a
+failure.
+
+`collect` prints PASS or FAIL per check, exits non-zero on a failure and
+writes `live-test-wiz-action-evidence.json` with account IDs masked.
+
+It does not prove what a real Wiz tenant passes: the context, its arguments
+(`providerUniqueId`, `region`), the logger and the session Outpost Lite
+gives the action are made up from public examples.
+
 ## Limits
 
 - **One region.** A resource outside `ORCHESTRATOR_REGION` fails the run

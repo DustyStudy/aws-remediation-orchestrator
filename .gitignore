@@ -49,4 +49,6 @@ live-test-approval-evidence.json
 live-test-gaps-evidence.json
 .live-test-intake-state.json
 live-test-intake-evidence.json
+.live-test-wiz-action-state.json
+live-test-wiz-action-evidence.json
 *.tfplan
