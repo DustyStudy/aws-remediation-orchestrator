@@ -15,6 +15,11 @@ follow [Semantic Versioning](https://semver.org/).
   security groups, EC2 instances and IAM users in the orchestrator's region.
   Not yet run in a real Wiz tenant. See its README and the example in
   `docs/POLICY_REGISTRY.md`.
+- `examples/org-mode/live_test_wiz_action.py`: a live test that runs the
+  response action against an org-mode deployment with a stand-in for the
+  `wiz` package, as a role holding only `securityhub:BatchImportFindings`,
+  and checks the ledger and the resources. Not yet run. It does not show
+  what a real Wiz tenant passes.
 
 ## [2.3.0] - 2026-12-23
 
