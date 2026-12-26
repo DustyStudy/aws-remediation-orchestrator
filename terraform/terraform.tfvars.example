@@ -221,6 +221,37 @@ policy_registry_seed = {
     severity_threshold    = "HIGH"
     description           = "Denies every session of the role issued before now. Workloads on the role fail until they refresh, so a human confirms first."
   }
+
+  # Optional: resources handed off by the Wiz custom response action in
+  # scripts/wiz-response-action (generator_id "wiz/action/<ACTION_NAME>",
+  # severity always HIGH). It imports in the resource's own account, so
+  # product would differ per account; keep these at approval_required.
+  # A broad "wiz/" rule also matches any handoff type without a rule here;
+  # see docs/POLICY_REGISTRY.md.
+  # wiz-handoff-s3-bucket = {
+  #   match_field           = "generator_id"
+  #   match_value           = "wiz/action/handoff"
+  #   resource_type         = "AwsS3Bucket"
+  #   mode                  = "approval_required"
+  #   action_document       = "remediation-orchestrator-S3PublicAccessRemediation"
+  #   action_document_owner = "self"
+  #   nist_controls         = ["AC-3", "SC-28"]
+  #   max_actions_per_hour  = 10
+  #   severity_threshold    = "HIGH"
+  #   description           = "Blocks public access on a bucket handed off by the Wiz response action."
+  # }
+  # wiz-handoff-instance = {
+  #   match_field           = "generator_id"
+  #   match_value           = "wiz/action/handoff"
+  #   resource_type         = "AwsEc2Instance"
+  #   mode                  = "approval_required"
+  #   action_document       = "remediation-orchestrator-IsolateCompromisedInstance"
+  #   action_document_owner = "self"
+  #   nist_controls         = ["IR-4", "SC-7"]
+  #   max_actions_per_hour  = 5
+  #   severity_threshold    = "HIGH"
+  #   description           = "Snapshots and network-isolates an instance handed off by the Wiz response action."
+  # }
 }
 
 # Optional: import Wiz findings through a webhook endpoint. They arrive

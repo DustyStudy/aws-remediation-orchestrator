@@ -14,6 +14,8 @@ own (`source = "./modules/wiz-finding-bridge"`).
 Security Hub natively, use that instead. It gives you the same entry
 into the orchestrator without a webhook endpoint to run. This module is
 for tenants where the plain Webhook integration is the option available.
+To have Wiz Remediation and Response start a remediation on one resource
+instead, see [`scripts/wiz-response-action`](../../../scripts/wiz-response-action/README.md).
 
 ## Read this before you deploy
 

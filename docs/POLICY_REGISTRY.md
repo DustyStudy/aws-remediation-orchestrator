@@ -88,6 +88,44 @@ rerouted finding `lookup_policy` turns `auto` into `approval_required`
 anyway (the ledger records `mode_forced_by = "rerouted_finding"`);
 `dry_run` and `ignore` are unchanged.
 
+## Example: Wiz response action
+
+`scripts/wiz-response-action` imports a finding with `generator_id`
+`wiz/action/handoff` in the account that owns the resource. Match on that
+and the resource type:
+
+```hcl
+wiz-handoff-security-group = {
+  match_field           = "generator_id"
+  match_value           = "wiz/action/handoff"
+  resource_type         = "AwsEc2SecurityGroup"
+  mode                  = "approval_required"
+  action_document       = "remediation-orchestrator-RevokeOpenSshRdpIngress"
+  action_document_owner = "self"
+  nist_controls         = ["SC-7", "AC-4"]
+  max_actions_per_hour  = 10
+  severity_threshold    = "HIGH"
+  description           = "Revokes internet-wide ingress on a security group handed off by the Wiz response action."
+}
+```
+
+`product` can't pin this rule across member accounts: the finding's product
+is `<member account>/default`, a different value in each account. Without
+it, anyone allowed `securityhub:BatchImportFindings` in an onboarded account
+can import a finding this rule matches, and the finding is not rerouted, so
+nothing forces approval. When the webhook bridge is also enabled, anyone
+holding its URL can do the same: the bridge builds the generator id from
+the payload title, so a title of `action/handoff` gives
+`wiz/action/handoff`. Keep the rule at `approval_required`. The action
+always sends severity `HIGH`, so a `CRITICAL` threshold ignores it.
+
+A broad `wiz/` rule for the webhook bridge also matches a handoff finding
+whenever no `wiz/action/<name>` rule exists for that resource type, and
+applies its own mode and playbook. Pin the bridge rule with
+`product = "<hub account>/default"` (a handoff run in the hub account
+still matches it), or add a `generator_id` rule on `wiz/action/` with mode
+`ignore` as a catch-all.
+
 ## Modes
 
 - **`ignore`** - recorded in the ledger as `skipped`, nothing else happens.

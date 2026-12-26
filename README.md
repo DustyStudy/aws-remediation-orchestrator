@@ -104,6 +104,7 @@ to a playbook owned by another deployment via
 | **Seven owned playbooks** | See [Playbooks](#playbooks). |
 | **Org mode (optional)** | `org_member_account_ids` turns one deployment in the Security Hub delegated administrator account into the orchestrator for the organization: a playbook runs in the member account that owns the resource, through roles created there by [`terraform/modules/playbook-roles`](terraform/modules/playbook-roles). See [`docs/ORG_MODE.md`](docs/ORG_MODE.md). |
 | **Wiz intake (optional)** | `enable_wiz_finding_bridge = true` deploys a webhook endpoint that imports Wiz findings into Security Hub, so they enter the same pipeline. See [`terraform/modules/wiz-finding-bridge`](terraform/modules/wiz-finding-bridge/README.md). |
+| **Wiz response action (optional)** | A custom action for Wiz Remediation and Response (Outpost Lite) that hands one resource to this pipeline by importing a finding in the account that owns it. Not yet run in a real Wiz tenant. See [`scripts/wiz-response-action`](scripts/wiz-response-action/README.md). |
 
 ### Playbooks
 
@@ -295,6 +296,7 @@ aws-remediation-orchestrator/
 ├── scripts/check.sh             # the fast checks CI and the Claude Code Stop hook run
 ├── scripts/decide.py            # approver CLI: IAM-signed approve/deny
 ├── scripts/patch_now.py         # org-wide emergency Windows patching (Patch now workflow)
+├── scripts/wiz-response-action/ # optional Wiz custom response action: hand a resource to the orchestrator
 ├── tests/                       # pytest unit tests
 └── docs/
     ├── ARCHITECTURE.md

@@ -35,6 +35,7 @@ Status: `PASS`, `FAIL`, `OPEN` (not yet run), `BLOCKED` (needs owner action).
 ## Not tested live
 
 - The payload a real Wiz tenant sends.
+- The Wiz response action (`scripts/wiz-response-action`) in a real Wiz tenant with Outpost Lite; its action format comes from public examples only.
 - Patching more than one node in waves (`max_concurrency`, `max_errors`), and `NoReboot`.
 - The `patch-now` environment's reviewer, prevent-self-review and branch rules, which GitHub enforces.
 - The Wiz bridge and patch now in GovCloud.
