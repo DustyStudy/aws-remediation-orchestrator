@@ -257,6 +257,20 @@ terraform -chdir=terraform validate
 terraform -chdir=terraform test
 ```
 
+Or run them all at once. These are the commands the two required CI jobs in
+`.github/workflows/lint-and-scan.yml` run on every push and pull request:
+
+```sh
+bash scripts/check.sh            # everything below, quiet on success
+bash scripts/check.sh python     # compileall, ruff, pytest (Python 3.12)
+bash scripts/check.sh terraform  # terraform fmt, init, validate, test (Terraform 1.17.2)
+```
+
+`terraform init` downloads the AWS, archive and random providers from the
+registry; nothing calls AWS. TFLint and Checkov run in CI only, in the
+Terraform job. `security-scan.yml` (Gitleaks, Trivy, zizmor) and `codeql.yml`
+run alongside. `.github/CODEOWNERS` lists the risky paths.
+
 The Terraform test uses mocked providers (Terraform 1.7+); it creates no AWS
 resources. It checks batch routing, failure paths, actor routing, the IAM-only
 submission route and independent alarms. Python regressions cover malformed

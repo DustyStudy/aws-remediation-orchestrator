@@ -155,3 +155,56 @@ The registry can select one of the seven owned playbooks or an explicitly
 authorized external SSM document. [Org mode](ORG_MODE.md) dispatches to roles
 in the finding's member account. The optional Wiz bridge imports ASFF into
 Security Hub, entering the same batch pipeline.
+
+## What's in the box
+
+| Piece | What it does |
+|---|---|
+| **Policy registry** (DynamoDB) | Matches a finding's ASFF type, generator or CVE (and optionally its resource type and the product that raised it) against rules that set mode, target playbook, NIST 800-53 mapping, and rate limit. See [`docs/POLICY_REGISTRY.md`](POLICY_REGISTRY.md). |
+| **Guardrails** | Org-wide circuit breaker (one SSM parameter), per-policy hourly rate limit on acting (`auto`, `approval_required`) policies with auto-trip on a detector storm, and a `do-not-remediate` tag denylist: resources through the Resource Groups Tagging API, IAM users and roles through IAM's own tags. A deployment acts only on findings from its own region and from its own or onboarded member accounts. |
+| **Approval flow** | `approval_required` policies pause the state machine (`waitForTaskToken`) and email signed review links; decisions require an IAM-authenticated POST; a timeout with no response is treated as a deny. Before a playbook runs, the approval is checked against the decision the callback recorded for this execution, and the guardrails are checked again. |
+| **Remediation execution** | Starts the policy's SSM Automation document and polls it to completion. |
+| **Audit ledger** (DynamoDB) | One record per execution outcome - skipped, blocked, denied, dry-run, executed, failed, or timed out - with the guardrail result and NIST control mapping that produced it. |
+| **Evidence export** (S3, scheduled) | Rolls the ledger up into [`grc-evidence-automation`](https://github.com/DustyStudy/grc-evidence-automation)-shaped JSON documents, one per fixed UTC period, under `remediation-orchestrator/periods/<period start>/` (since 2.2.0). See [`docs/EVIDENCE_SCHEMA.md`](EVIDENCE_SCHEMA.md). |
+| **Seven owned playbooks** | See [Playbooks](PLAYBOOKS.md). |
+| **Org mode (optional)** | `org_member_account_ids` turns one deployment in the Security Hub delegated administrator account into the orchestrator for the organization: a playbook runs in the member account that owns the resource, through roles created there by [`terraform/modules/playbook-roles`](../terraform/modules/playbook-roles). See [`docs/ORG_MODE.md`](ORG_MODE.md). |
+| **Wiz intake (optional)** | `enable_wiz_finding_bridge = true` deploys a webhook endpoint that imports Wiz findings into Security Hub, so they enter the same pipeline. See [`terraform/modules/wiz-finding-bridge`](../terraform/modules/wiz-finding-bridge/README.md). |
+| **Wiz response action (optional)** | A custom action for Wiz Remediation and Response (Outpost Lite) that hands one resource to this pipeline by importing a finding in the account that owns it. Not yet run in a real Wiz tenant. See [`scripts/wiz-response-action`](../scripts/wiz-response-action/README.md). |
+
+## Repository layout
+
+```
+aws-remediation-orchestrator/
+├── terraform/
+│   ├── lambda/
+│   │   ├── common/python/remediation_common/  # shared logic, packaged as a Lambda layer
+│   │   ├── normalize_finding/  lookup_policy/  check_guardrails/
+│   │   ├── request_approval/   approval_callback/  execute_remediation/
+│   │   └── record_ledger/      record_timeout/  export_evidence/
+│   ├── ssm-documents*.tf        # the seven playbooks this repo owns
+│   ├── ssm-documents/scripts/   # their inline aws:executeScript steps
+│   ├── modules/playbook-roles/  # the playbooks' IAM roles; also applied in member accounts (org mode)
+│   ├── modules/wiz-finding-bridge/  # optional Wiz webhook intake
+│   ├── stepfunctions.tf         # the state machine definition
+│   ├── eventbridge.tf           # Security Hub ingestion
+│   ├── api-gateway.tf           # approval callback endpoint
+│   ├── dynamodb.tf              # policy registry, rate limits, pending approvals, ledger
+│   ├── kms-data.tf / lambda-common.tf / secrets.tf / s3.tf / ssm-parameter.tf
+│   └── terraform.tfvars.example
+├── examples/org-mode/           # hub and two member accounts, with a live test script
+├── scripts/check.sh             # the fast checks CI runs
+├── scripts/decide.py            # approver CLI: IAM-signed approve/deny
+├── scripts/patch_now.py         # org-wide emergency Windows patching (Patch now workflow)
+├── scripts/wiz-response-action/ # optional Wiz custom response action: hand a resource to the orchestrator
+├── tests/                       # pytest unit tests
+└── docs/
+    ├── ARCHITECTURE.md
+    ├── CASE-STUDY.md
+    ├── OPERATIONS.md
+    ├── ORG_MODE.md
+    ├── PLAYBOOKS.md
+    ├── POLICY_REGISTRY.md
+    ├── EVIDENCE_SCHEMA.md
+    ├── PROOF.md
+    └── proof/                   # evidence JSON from the live runs
+```

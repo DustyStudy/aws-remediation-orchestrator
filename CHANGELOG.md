@@ -21,6 +21,12 @@ follow [Semantic Versioning](https://semver.org/).
   and checks the ledger and the resources. Not yet run. It does not show
   what a real Wiz tenant passes.
 
+### Documentation
+- The README is rewritten and shorter, and its quick start now sets every
+  policy to `dry_run`. The playbook table moved to `docs/PLAYBOOKS.md`, the
+  component table and repository layout to `docs/ARCHITECTURE.md`, and the
+  test commands to `docs/OPERATIONS.md`.
+
 ## [2.3.0] - 2026-12-23
 
 Adds org-wide Windows patching, lets the Wiz bridge name real resources, and
