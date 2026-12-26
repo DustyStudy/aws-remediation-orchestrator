@@ -5,7 +5,7 @@ examples/org-mode deployment, with a small stand-in for the `wiz` package
 that exists only inside Wiz Outpost Lite, then checks what the orchestrator
 did with each handoff.
 
-    python live_test_wiz_action.py setup   --hub P --member-a P
+    python live_test_wiz_action.py setup   --hub P --member-a P [--management P]
     python live_test_wiz_action.py send    ...   # runs the action on every target
     python live_test_wiz_action.py collect ...   # PASS/FAIL per check, writes live-test-wiz-action-evidence.json
     python live_test_wiz_action.py cleanup ...
@@ -15,6 +15,10 @@ securityhub:BatchImportFindings, like the role Wiz's module creates. This
 proves everything from the action's import to the ledger. It does NOT prove
 what a real Wiz tenant passes: the context, its arguments and the logger are
 made up from public examples.
+
+--management is for organizations whose SCPs deny IAM users in member
+accounts: a service-managed StackSet from that profile then creates the
+user, as in live_test_playbooks.py. Pass it to cleanup too.
 """
 import argparse
 import importlib.util
@@ -39,7 +43,12 @@ from live_test import (
     write_evidence,
 )
 from live_test_gaps import if_exists
-from live_test_playbooks import outputs
+from live_test_playbooks import (
+    STACK_SET,
+    outputs,
+    stack_set_targets,
+    wait_for_stack_set,
+)
 
 STATE = Path(__file__).with_name(".live-test-wiz-action-state.json")
 EVIDENCE = Path(__file__).with_name("live-test-wiz-action-evidence.json")
@@ -86,7 +95,37 @@ def targets(hub, a):
     }
 
 
-def setup(hub, a):
+def create_user(management, a):
+    if management:
+        cloudformation = management.client("cloudformation")
+        cloudformation.create_stack_set(
+            StackSetName=STACK_SET, Description="live_test_wiz_action.py target. Delete after the run.",
+            TemplateBody=json.dumps({"AWSTemplateFormatVersion": "2010-09-09", "Resources": {
+                "User": {"Type": "AWS::IAM::User", "Properties": {"UserName": USER}}}}),
+            Capabilities=["CAPABILITY_NAMED_IAM"], PermissionModel="SERVICE_MANAGED",
+            AutoDeployment={"Enabled": False})
+        RUN["stack_set"] = True
+        wait_for_stack_set(cloudformation, cloudformation.create_stack_instances(
+            StackSetName=STACK_SET, DeploymentTargets=stack_set_targets(management, a),
+            Regions=[a.region])["OperationId"])
+    else:
+        a.client("iam").create_user(UserName=USER)
+        RUN["user"] = USER
+    print(f"created user {USER} in {a.label}, with no access keys")
+
+
+def delete_stack_set(management, a):
+    cloudformation = management.client("cloudformation")
+    # None if setup stopped before creating one, or an earlier cleanup deleted it.
+    if cloudformation.list_stack_instances(StackSetName=STACK_SET)["Summaries"]:
+        wait_for_stack_set(cloudformation, cloudformation.delete_stack_instances(
+            StackSetName=STACK_SET, DeploymentTargets=stack_set_targets(management, a),
+            Regions=[a.region], RetainStacks=False)["OperationId"])
+    cloudformation.delete_stack_set(StackSetName=STACK_SET)
+    del RUN["stack_set"]  # a cleanup that fails later can be rerun
+
+
+def setup(hub, a, management):
     RUN["run_id"] = datetime.now(UTC).strftime("%Y%m%dT%H%M%S")
     table = hub.session.resource("dynamodb").Table(outputs()["policy_table"])
     for item in policies():
@@ -124,9 +163,7 @@ def setup(hub, a):
         {"IpProtocol": "tcp", "FromPort": port, "ToPort": port, "IpRanges": [{"CidrIp": cidr}]}
         for port, cidr in OPEN_RULES])
     print(f"created {RUN['security_group']} in {a.label} with {OPEN_RULES}")
-    a.client("iam").create_user(UserName=USER)
-    RUN["user"] = USER
-    print(f"created user {USER} in {a.label}, with no access keys")
+    create_user(management, a)
 
 
 def load_action(region):
@@ -173,7 +210,7 @@ def run_action(action, log, session, arn, region):
     return log[-1]["finding_id"]
 
 
-def send(hub, a):
+def send(hub, a, _management):
     # The action mints a new finding id on every run, so resolve an earlier send's findings before losing their ids.
     resolve_findings({x.label: x for x in (hub, a)}, "live_test_wiz_action.py")
     RUN["findings"] = {}
@@ -202,7 +239,7 @@ def send(hub, a):
         print(f"handed off {name} in {account.label}: {finding_id}")
 
 
-def collect(hub, a):
+def collect(hub, a, _management):
     accounts = {x.label: x for x in (hub, a)}
     results = finding_results(hub, accounts, outputs()["ledger_table"])
 
@@ -251,7 +288,7 @@ def collect(hub, a):
     print(f"all {len(checks)} checks passed")
 
 
-def cleanup(hub, a):
+def cleanup(hub, a, management):
     """Safe to run again after any failure. Deletes only what setup recorded, and this script's policies."""
     accounts = {x.label: x for x in (hub, a)}
     table = hub.session.resource("dynamodb").Table(outputs()["policy_table"])
@@ -264,6 +301,8 @@ def cleanup(hub, a):
         if_exists(a.client("ec2").delete_security_group, GroupId=RUN["security_group"])
     if "user" in RUN:
         if_exists(a.client("iam").delete_user, UserName=RUN["user"])
+    if "stack_set" in RUN:
+        delete_stack_set(management, a)
     for label in RUN.get("roles", []):
         iam = accounts[label].client("iam")
         if_exists(iam.delete_role_policy, RoleName=ROLE, PolicyName="import-findings")
@@ -278,12 +317,19 @@ if __name__ == "__main__":
     parser.add_argument("stage", choices=["setup", "send", "collect", "cleanup"])
     parser.add_argument("--hub", required=True, help="profile for the hub account")
     parser.add_argument("--member-a", required=True, help="profile for a member account")
+    parser.add_argument("--management", help="profile for the organization management account; see above")
     parser.add_argument("--region", default="us-east-1")
     args = parser.parse_args()
 
     RUN = json.loads(STATE.read_text()) if STATE.exists() else {"findings": {}}
     live_test.RUN = RUN  # finding_results and resolve_findings read it
+    if args.stage == "cleanup" and "stack_set" in RUN and not args.management:
+        parser.error("setup used --management, so cleanup needs it too")
     try:
-        globals()[args.stage](Account("hub", args.hub, args.region), Account("member-a", args.member_a, args.region))
+        globals()[args.stage](
+            Account("hub", args.hub, args.region),
+            Account("member-a", args.member_a, args.region),
+            Account("management", args.management, args.region).session if args.management else None,
+        )
     finally:
         STATE.write_text(json.dumps(RUN, indent=2))
