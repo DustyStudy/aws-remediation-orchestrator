@@ -251,7 +251,7 @@ variable "wiz_finding_bridge" {
 
 variable "evidence_bucket_force_destroy" {
   type        = bool
-  description = "Allow the evidence S3 bucket to be destroyed even if it has objects in it. Leave false in any environment producing real compliance evidence."
+  description = "Allow the evidence and access-logs S3 buckets to be destroyed even if they have objects in them. Leave false in any environment producing real compliance evidence."
   default     = false
 }
 
