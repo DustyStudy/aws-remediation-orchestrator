@@ -824,6 +824,6 @@ SNS subscription from.
 6. To exercise `approval_required` with a value that will actually match: read the real finding's `Types` from the ledger or `aws securityhub get-findings`, then `aws dynamodb update-item` the `guardduty-compromised-credentials` policy's `match_value` to that prefix (see `POLICY_REGISTRY.md`'s break-glass note), and generate a fresh sample finding of the same type.
 7. Confirm the execution is `RUNNING`, find the approval email, click deny (or approve, if you're prepared for `DisableCompromisedCredentials` to actually run against the sample finding's principal).
 8. Re-check the execution (`SUCCEEDED`) and the ledger (`outcome: denied` or the remediation's own outcome).
-9. `terraform destroy` (with `evidence_bucket_force_destroy = true` in tfvars, or empty the evidence bucket first), then disable GuardDuty/Security Hub if you enabled them only for this.
+9. Set `evidence_bucket_force_destroy = true` in tfvars, run `terraform apply`, then `terraform destroy` (or empty both the evidence and access-logs buckets first, including all object versions and delete markers), then disable GuardDuty/Security Hub if you enabled them only for this.
 
 `docs/proof/pipeline-executions.json` and `policy-registry-item.json` hold the machine-readable evidence from this run.
