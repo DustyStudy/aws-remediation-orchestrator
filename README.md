@@ -95,7 +95,7 @@ aws ssm put-parameter --overwrite --value true \
   --name "$(terraform output -raw circuit_breaker_parameter_name)"
 ```
 
-**Tear down** with `terraform destroy`. Set `evidence_bucket_force_destroy = true` first, or empty the evidence bucket. For one deployment across an organization, see [org mode](docs/ORG_MODE.md).
+**Tear down** by setting `evidence_bucket_force_destroy = true` in `terraform.tfvars`, running `terraform apply`, then `terraform destroy`. This permanently deletes the stored evidence and access logs. Or leave it `false` and empty both the evidence and access-logs buckets first, including all object versions and delete markers. S3 can deliver access logs hours later, so if the destroy stops on a non-empty bucket, empty it and run the destroy again. For one deployment across an organization, see [org mode](docs/ORG_MODE.md).
 
 ## What you get
 
