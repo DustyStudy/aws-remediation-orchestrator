@@ -43,8 +43,9 @@ gets a new session name in every process, so set `role_session_name` in that
 profile before submitting; a retry under a different name is treated as
 another approver.
 
-After a permission fix, expect 503 for several minutes. In the 2026-10-10 live
-run a removed IAM deny kept applying to the callback for over four minutes.
+IAM changes can take several minutes to propagate, so expect 503 for a while
+after you correct a permission. In live run 4 a removed IAM deny kept applying
+to the callback for over four minutes.
 
 ## Respond to a workflow alarm
 
@@ -63,8 +64,11 @@ run a removed IAM deny kept applying to the callback for over four minutes.
 
 CloudWatch metrics are an independent signal and can be delayed. Keep execution
 history and CloudTrail accessible to incident responders. Test alarm delivery to
-a confirmed subscription after deployment. Notifications can be repeated, and
-a ledger outage can stop other unfinished findings in the same batch.
+a confirmed subscription after deployment. Mail scanners that follow links can
+unsubscribe an email address: confirm it with
+`aws sns confirm-subscription --authenticate-on-unsubscribe true`, or subscribe
+a chat or ticketing integration. Notifications can be repeated, and a ledger
+outage can stop other unfinished findings in the same batch.
 
 ## Upgrade from email-click approvals
 
@@ -100,8 +104,8 @@ From 2.1 or earlier, follow "Upgrade to 2.2.0" below too.
    executions. If you start these playbooks yourself, keep doing it in the
    account that owns the role.
 3. If `enable_wiz_finding_bridge` is on, set `wiz_finding_bridge`, at least
-   its `resource_id_field_path`. Before 2.3.0 the root module had no way to
-   set it, so every Wiz finding named a placeholder resource. Once it is set,
+   its `resource_id_field_path`. Without it, every Wiz finding names a
+   placeholder resource. Once it is set,
    policies that match those findings start to act: review their modes first.
 4. With `enable_lambda_reserved_concurrency = false`, the Wiz bridge function
    gives up its reserved concurrency of 5.
@@ -195,6 +199,9 @@ account and the member accounts, for example CVE-2026-105519 (IIS RCE).
   Systems Manager.
   Hybrid nodes (`mi-*`) can't be checked that way, so they are skipped and
   listed too.
+- A patch run started from an approved or `auto` finding can outlive the
+  ledger's polling. Its ledger item then stays `InProgress (still running at
+  poll deadline)`; read the Automation execution for the result.
 - Each start carries a client token from the run ID (`GITHUB_RUN_ID` or
   `--run-id`) and its nodes, so re-running the same workflow run doesn't
   start the same nodes twice or write a second ledger row. A failed start is
@@ -273,7 +280,7 @@ run alongside. `.github/CODEOWNERS` lists the risky paths.
 
 The Terraform test uses mocked providers (Terraform 1.7+); it creates no AWS
 resources. It checks batch routing, failure paths, actor routing, the IAM-only
-submission route and independent alarms. Python regressions cover malformed
+submission route and independent alarms. Python tests cover malformed
 batches, read-only GETs, unauthenticated submissions, delivery retry, conflicting
 decisions, closed tokens and stable ledger keys.
 

@@ -151,12 +151,12 @@ Security Hub sends a finding to EventBridge, which starts one Step Functions exe
 
 ## Proven
 
-[Twelve live runs](docs/PROOF.md) in the author's own AWS accounts, commercial and GovCloud, each checked against AWS's own records. They found defects that static checks and unit tests had missed. Those are fixed, and each one is written up.
+[Twelve live runs](docs/PROOF.md) in the author's own AWS accounts, commercial and GovCloud, each checked against AWS's own records. Every run lists its claims, the evidence and what it does not prove.
 
 - **All seven playbooks** changed real resources in live runs.
 - **A burst of 500 findings** against a Lambda concurrency limit of 10 was throttled 2,155 times. [Every execution succeeded](docs/PROOF.md#run-7-2026-11-24-a-finding-burst-through-lambda-throttling), with one ledger item per finding.
 - **7.9 seconds** from a delivered approval to the finished remediation in a member account ([case study](docs/CASE-STUDY.md#operating-numbers)).
-- **An approver role with one permission** approved a request and [could do nothing else that was tried](docs/PROOF.md#run-10-2026-12-23-the-scoped-approver-the-post-run-9-fixes-event-size-and-cost).
+- **An approver role with one permission** approved a request and [could do nothing else that was tried](docs/PROOF.md#run-10-2026-12-23-the-scoped-approver-playbook-inputs-event-size-and-cost).
 - **372 Python tests and 33 `terraform test` runs** passed for 2.3.0, with AWS mocked ([release evidence](RELEASE_CHECKLIST.md)).
 
 ## Good to know
@@ -166,7 +166,7 @@ Security Hub sends a finding to EventBridge, which starts one Step Functions exe
 - **Findings can be imported by hand.** Anyone allowed `securityhub:BatchImportFindings` can create one. Keep the `product` filter on every acting rule for an AWS detector, so a self-imported finding can't match it.
 - **Wiz is untested with a real tenant.** The live run used made-up payloads.
 - **GovCloud:** the Wiz webhook and [Patch now](docs/OPERATIONS.md#patch-now) have not run there, and the Lambda functions don't set FIPS endpoints.
-- **Redeploying within seven days** of a destroy fails on a reserved secret name, unless you use another `name_prefix`.
+- **Redeploying within seven days** of a destroy fails on a reserved secret name, unless you delete that secret without recovery first or use another `name_prefix`.
 
 Open items and accepted risks are in the [release checklist](RELEASE_CHECKLIST.md). Design limits are in [Architecture](docs/ARCHITECTURE.md#deliberate-limits).
 

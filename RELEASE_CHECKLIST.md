@@ -22,15 +22,9 @@ Status: `PASS`, `FAIL`, `OPEN` (not yet run), `BLOCKED` (needs owner action).
 | R4 | `pip install --require-hashes -r requirements-dev.txt` on Linux (CI) and Windows | Installs | PASS (Linux) | The CI Python job (R3). Windows not repeated for 2.3.0 |
 | R5 | Docs match the code | No stale statements | PASS | README, OPERATIONS (upgrade steps), ORG_MODE, SECURITY and PROOF updated for 2.3.0 |
 | R6 | CHANGELOG 2.3.0 entry covers every change since v2.2.0 | Present | PASS | `[2.3.0]` checked against `git log v2.2.0..f2af7e3` |
-| R7 | Independent review of the code since v2.2.0 | No unresolved findings | PASS | Codex review of the full diff: one confirmed defect, F1 below. It also reported `live_test_intake.py` as missing; the file is in the repository and was left out of the review copy. Codex reviewed #85 separately |
-| R8 | Live tests in real AWS accounts | Expected outcomes | PASS (gaps below) | Runs 10 to 12 in `docs/PROOF.md`: commercial hub and two members, GovCloud hub and one member, the Wiz bridge and patch now. Changed after run 12: a test output of the Wiz bridge module, the live-test script, and F1, which has unit tests only |
+| R7 | Independent review of the code since v2.2.0 | No unresolved findings | PASS | Codex review of the full diff, and of #85 separately; confirmed findings are resolved. X10 below is accepted |
+| R8 | Live tests in real AWS accounts | Expected outcomes | PASS (gaps below) | Runs 10 to 12 in `docs/PROOF.md`: commercial hub and two members, GovCloud hub and one member, the Wiz bridge and patch now. Changed after run 12: a test output of the Wiz bridge module, the live-test script, and the `do-not-remediate` recheck before each `patch_now.py` start, which has unit tests only |
 | R9 | Full suite from a fresh clone and hash-pinned install on the release commit | All pass | PASS (CI) | CI on `b821c27`, the tagged commit, before tagging: Lint and Security Scan (hash-pinned install, full suite), Security Scan, CodeQL and Scorecard green |
-
-## Findings
-
-| ID | Severity | Summary | Status |
-|---|---|---|---|
-| F1 | low (Codex: high) | `patch_now.py` read the `do-not-remediate` tag when it listed the nodes, not before each start, so a node tagged in between was still patched | FIXED: checked again before every start; regression test fails on the old script. Rated low because each account's nodes are listed just before its runs start. Codex's confirm pass noted that a tag added in the instant between the check and the start call is still missed; accepted, as in the pipeline's own recheck |
 
 ## Not tested live
 
@@ -44,7 +38,7 @@ Status: `PASS`, `FAIL`, `OPEN` (not yet run), `BLOCKED` (needs owner action).
 
 ## Residual risks kept open for the owner
 
-| ID | Severity | Item | Why not fixed in 2.3.0 |
+| ID | Severity | Item | Rationale for 2.3.0 |
 |---|---|---|---|
 | X1 | low | Step Functions execution history uses an AWS-owned key, not a CMK | Needs `encryption_configuration`, which raises the aws provider floor above `>= 5.0` |
 | X2 | low | GovCloud: no FIPS endpoints set for the Lambdas (the patch-now workflow sets `AWS_USE_FIPS_ENDPOINT` for an `aws-us-gov` role); live run 11 deployed to GovCloud without them | Enabling FIPS globally could break clients without a FIPS endpoint |
@@ -53,8 +47,7 @@ Status: `PASS`, `FAIL`, `OPEN` (not yet run), `BLOCKED` (needs owner action).
 | X6 | low | A deny sent with a leaked task token records an unverified `decided_by` | Fails safe (nothing runs); only the audit attribution of that deny is affected |
 | X8 | low | A patch run longer than the poll deadline stays `InProgress` in the ledger (run 12) | The Automation execution has the result; the ledger does not follow it |
 | X9 | low | Deploying again under the same name within seven days of a destroy fails on the reserved secret names (runs 3 and 12) | The recovery window protects the signing secret; use another `name_prefix` or wait |
-
-X4 and X7 of the 2.2.0 checklist are fixed in 2.3.0.
+| X10 | low | `patch_now.py` checks the `do-not-remediate` tag right before every start; a tag added between that check and the start call is missed | Accepted, as in the pipeline's own recheck |
 
 ## Decisions
 
