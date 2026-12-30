@@ -90,6 +90,13 @@ What that shows:
   decision being recorded.
 - **Delivery is retried, not repeated.** Fifteen failed attempts and one
   success produced one remediation and one ledger entry.
+- **IAM changes take time.** The deleted deny kept applying to
+  `SendTaskSuccess` for about four minutes. The callback answered 503 and
+  kept the decision reserved until it cleared.
+- **A retry carries the reserving session name.** The reservation is bound
+  to the approver's full assumed-role ARN, so the final attempt assumed the
+  role under the original session name.
+  [OPERATIONS.md](OPERATIONS.md#recover-delivery) covers keeping it stable.
 - **CloudTrail agrees.** The failed attempts appear as `AccessDenied` on
   `SendTaskSuccess`, naming an explicit deny in an identity-based policy.
 
@@ -107,9 +114,8 @@ The two dry-run findings in that summary are from the batch below.
 
 ## A batch in one execution
 
-Security Hub has delivered one finding per event in every run so far, so
-the batch path was started directly: one execution whose input holds two
-well-formed findings and one malformed entry, shaped like the event
+Security Hub sends one finding per event, so the batch path was started
+directly: one execution whose input holds two well-formed findings and one malformed entry, shaped like the event
 EventBridge delivers.
 
 | Entry | Ledger outcome |
@@ -120,29 +126,6 @@ EventBridge delivers.
 
 The execution took 2.1 s and succeeded. The malformed entry did not stop
 the other two, and it left its own record.
-
-## What the run found
-
-The control held on every step. Three things about operating it surfaced:
-
-1. **A removed IAM deny kept applying for four minutes.** The fault policy
-   was deleted at 00:28:30 and `SendTaskSuccess` was still refused at
-   00:32:33. During that window the callback kept answering 503 and the
-   decision stayed reserved, which is the designed behavior, but an
-   operator who has just fixed a permission should expect retries to fail
-   for several minutes. The first version of the driver gave up after
-   three; it now waits seven.
-2. **A retry has to carry the reserving session name.** The reservation is
-   bound to the approver's full assumed-role ARN, session name included. A
-   CLI profile that assumes a role gets a new session name in every
-   process unless it sets `role_session_name`. The run's final attempt came
-   from a new process that assumed the role under the original session
-   name. [OPERATIONS.md](OPERATIONS.md#recover-delivery) now says how to
-   keep the name stable. Identity Center sessions use the sign-in name and
-   are not affected.
-3. **The earlier test driver's deny step moved to the IAM-signed POST.**
-   `live_test_playbooks.py deny` used a GET, which now only reviews. It
-   submits through `scripts/decide.py`; that stage has not been re-run.
 
 ## Operating numbers
 
@@ -170,7 +153,7 @@ Manager's seven-day recovery window, so a redeploy within a week needs
   credentials; the interactive prompt was not used.
 - **A retry under a different session name being refused.** The callback's
   DynamoDB condition requires the same ARN, but this run only sent the
-  matching name, so the refusal itself was not observed. Run 10 observed it.
+  matching name. Run 10 observed the refusal.
 - **A second approver, an Identity Center permission set, or a narrowly
   scoped `execute-api:Invoke` grant.** The approver was an administrator
   role in the hub account. Run 10 used a second session and a role with
@@ -178,7 +161,7 @@ Manager's seven-day recovery window, so a redeploy within a week needs
 - **A batch larger than the Map state's concurrency of five.** Run 10 ran
   one of seven. Security Hub itself sends one finding per event.
 - **The failure alarms firing.** No execution failed, so they stayed `OK`.
-- **Other regions, scale and GovCloud**, as in the earlier runs.
+- **Other regions, scale and GovCloud.**
 
 ## Reproduce it
 

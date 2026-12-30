@@ -42,9 +42,8 @@ are recorded as failed decisions. Playbook errors have their own failure path.
 Every Lambda task retries throttling (`Lambda.TooManyRequestsException`) for
 several minutes, with jittered exponential backoff, before a finding takes a
 failure path. A detector burst starts one execution per finding, and an
-account with a low concurrency quota throttles them; run 6 lost most of a
-3,000-finding Inspector burst to three quick retries. A sustained burst longer
-than the retry window still fails visibly, through the workflow alarms. A
+account with a low concurrency quota throttles them. A sustained burst longer
+than the retry window fails visibly, through the workflow alarms. A
 burst that matches an acting policy (`auto` or `approval_required`) also counts
 against that policy's rate limit and can trip the circuit breaker, by design.
 Findings whose policy cannot act (`dry_run`, `ignore`, or a severity floor
